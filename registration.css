@@ -142,9 +142,10 @@ main {
   margin: 0 0 12px;
 }
 h1 {
-  font-size: 38px;
+  font-size: clamp(17px, 2.2vw, 28px);
   line-height: 1.55;
-  letter-spacing: 3px;
+  letter-spacing: 0;
+  white-space: nowrap;
   font-weight: 500;
   margin: 24px 0;
 }
@@ -523,9 +524,9 @@ footer {
     padding: 22px 24px;
   }
   .intro h1 {
-    font-size: 30px;
+    font-size: clamp(17px, 5vw, 28px);
     line-height: 1.5;
-    letter-spacing: 1px;
+    letter-spacing: 0;
     margin: 12px 0;
   }
   .intro > p {
