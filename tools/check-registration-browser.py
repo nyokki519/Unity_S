@@ -185,11 +185,13 @@ with sync_playwright() as p:
     assert not errors,errors
     nojs=browser.new_context(java_script_enabled=False,viewport={'width':390,'height':844});nojs.route('**/*',route)
     fallback=nojs.new_page();fallback.goto('https://nyokki519.github.io/Unity_S/');assert not fallback.locator('#form').is_visible();assert fallback.locator('noscript a[href*=viewform]').is_visible();assert '初参加/参加希望' in fallback.locator('body noscript').inner_text();nojs.close()
-    state.update(months=['2026-11','2026-12'],events=[dict(EVENT,id='ordinary',startsAt='2026-12-01T05:00:00Z')],failure=False,ready=True,metadata=True,claim=False)
+    state.update(months=['2026-11','2026-12','2027-01'],events=[dict(EVENT,id='ordinary',startsAt='2026-12-01T05:00:00Z'),dict(EVENT,id='january',startsAt='2027-01-15T05:00:00Z')],failure=False,ready=True,metadata=True,claim=False)
     special_context=browser.new_context(viewport={'width':390,'height':844});special_context.route('**/*',route)
     special_page=special_context.new_page();special_page.clock.install(time=__import__('datetime').datetime(2026,11,23,tzinfo=__import__('datetime').timezone.utc))
     special_page.goto('https://nyokki519.github.io/Unity_S/');special_page.wait_for_timeout(300)
     assert special_page.locator('#event-list input').first.get_attribute('value')=='unity-special-2026-12-19'
+    assert special_page.locator('#event-january').is_visible()
+    assert '翌々月' in special_page.locator('#feed-label').inner_text()
     assert special_page.locator('.special-event-badge').inner_text()=='12/19 Unity SPECIAL EVENT'
     for width in [360,390,768,1440]:
         special_page.set_viewport_size({'width':width,'height':900})

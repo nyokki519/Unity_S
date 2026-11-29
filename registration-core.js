@@ -30,6 +30,7 @@
     return [
       date.slice(0, 7),
       japanDate(new Date(Date.UTC(year, month, 1))).slice(0, 7),
+      japanDate(new Date(Date.UTC(year, month + 1, 1))).slice(0, 7),
     ];
   }
   const clean = (value, max) =>
@@ -60,7 +61,8 @@
       throw Error("invalid_feed");
     if (
       Array.isArray(payload.months) &&
-      JSON.stringify(payload.months) === JSON.stringify(months)
+      (JSON.stringify(payload.months) === JSON.stringify(months) ||
+        JSON.stringify(payload.months) === JSON.stringify(months.slice(0, 2)))
     )
       scope = "upcoming";
     else if (payload.month === months[0]) scope = "monthly";
@@ -86,7 +88,7 @@
       if (!Number.isFinite(instant) || instant <= now.getTime()) continue;
       const date = japanDate(instant);
       if (
-        !(scope === "monthly" ? [months[0]] : months).includes(date.slice(0, 7))
+        !(scope === "monthly" ? [months[0]] : payload.months).includes(date.slice(0, 7))
       )
         continue;
       if (
@@ -146,7 +148,7 @@
     }
     return {
       scope,
-      months: scope === "monthly" ? [months[0]] : months,
+      months: scope === "monthly" ? [months[0]] : payload.months,
       events: events.sort(
         (a, b) =>
           a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id),
