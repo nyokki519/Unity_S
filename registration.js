@@ -245,7 +245,7 @@
       $("feed-label").textContent =
         feed.scope === "monthly"
           ? "今月の公開イベント"
-          : "今月・翌月の公開イベント";
+          : feed.months.length === 3 ? "今月・翌月・翌々月の公開イベント" : "今月・翌月の公開イベント";
       let note = "";
       if (selectedId) {
         const candidate = selected();

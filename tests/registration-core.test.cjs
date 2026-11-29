@@ -39,6 +39,7 @@ test("JST date and next-month boundaries are independent of host timezone", () =
   assert.deepEqual(core.japanMonths(new Date("2026-12-31T15:00:00Z")), [
     "2027-01",
     "2027-02",
+    "2027-03",
   ]);
   assert.equal(core.normalizeFeed(feed, now).events[0].date, "2026-11-01");
 });
@@ -199,4 +200,13 @@ test('December special party is pinned once and expires exactly at its start', (
   assert.equal(body.get('entry.6'), 'unity-special-2026-12-19');
   assert.equal(body.get('entry.1'), special.title);
   assert.throws(() => core.buildPayload({...input,event:special}, config,new Date('2026-12-20T00:00:00+09:00')));
+});
+
+test('January choices are accepted in a three-month feed with legacy two-month compatibility', () => {
+ const date=new Date('2026-11-29T00:00:00Z');
+ const jan={...event,id:'january',startsAt:'2027-01-15T19:00:00+09:00'};
+ const feb={...event,id:'february',startsAt:'2027-02-01T19:00:00+09:00'};
+ const result=core.normalizeFeed({...feed,months:['2026-11','2026-12','2027-01'],events:[jan,feb]},date);
+ assert.deepEqual(result.events.map(e=>e.id),['january']);
+ assert.deepEqual(core.normalizeFeed({...feed,months:['2026-11','2026-12'],events:[jan]},date).events,[]);
 });
