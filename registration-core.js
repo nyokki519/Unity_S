@@ -35,6 +35,15 @@
   }
   const clean = (value, max) =>
     typeof value === "string" ? value.trim().slice(0, max) : "";
+  function eventTitleParts(value) {
+    const original = clean(value, 300), qualifiers = [];
+    let title = original, match;
+    while ((match = title.match(/^【([^【】]+)】\s*/u)) && match[1].trim()) {
+      qualifiers.push(match[1]);
+      title = title.slice(match[0].length);
+    }
+    return title.trim() ? {title: title.trim(), qualifiers} : {title: original, qualifiers: []};
+  }
   function eventMonths(events) {
     return [...new Set(events.filter(e => !e.special && validDate(e.date))
       .map(e => e.date.slice(0, 7)))].sort();
@@ -235,6 +244,7 @@
     return experience === "first" ? "初参加/参加希望" : "参加希望";
   }
   return {
+    eventTitleParts,
     eventMonths,
     filterEventsByMonth,
     withSpecialEvents,

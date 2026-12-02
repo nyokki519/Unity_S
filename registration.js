@@ -219,9 +219,13 @@
       calendar.setAttribute("aria-hidden", "true");
       calendar.append(node("span", Number(event.date.slice(5,7)) + "月"), node("strong", event.date.slice(8)));
       const content = node("span", undefined, "event-content");
+      const titleParts = core.eventTitleParts(event.title);
+      if (!event.special) radio.setAttribute("aria-label", eventDateLabel(event) + " " + event.title + (event.location ? " " + event.location : ""));
       if (event.special) content.append(node("span", "12/19 Unity SPECIAL EVENT", "special-event-badge"));
       else if (event.category) content.append(node("span", event.category, "event-category"));
-      content.append(node("span", eventDateLabel(event), "event-date"), node("strong", event.special ? "クリスマス🤶＆大忘年会" : event.title), node("small", event.location || "会場は案内をご確認ください", "event-location"));
+      content.append(node("span", eventDateLabel(event), "event-date"), node("strong", event.special ? "クリスマス🤶＆大忘年会" : titleParts.title), node("small", event.location || "会場は案内をご確認ください", "event-location"));
+      if (!event.special && titleParts.qualifiers.length) content.insertBefore(
+        node("span", titleParts.qualifiers.map(text => "【" + text + "】").join(""), "event-qualifiers"), content.querySelector("small"));
       if (event.special) {
         content.querySelector(".event-date").hidden = true;
         content.insertBefore(node("span", "欲張りparty🎉", "special-event-subtitle"), content.querySelector("small"));

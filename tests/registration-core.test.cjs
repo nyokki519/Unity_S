@@ -230,3 +230,15 @@ test('month filtering keeps the special event pinned without mutating or changin
   assert.equal(core.filterEventsByMonth(events,'2027-01')[1],january);
   assert.equal(events.length,3);
 });
+
+test('title qualifiers remain visible data while the event identity stays unchanged', () => {
+ const source='【20代限定】【初参加・初心者🔰歓迎】 ボードゲームカフェ会';
+ assert.deepEqual(core.eventTitleParts(source),{title:'ボードゲームカフェ会',qualifiers:['20代限定','初参加・初心者🔰歓迎']});
+ assert.deepEqual(core.eventTitleParts('普通の交流会'),{title:'普通の交流会',qualifiers:[]});
+ assert.deepEqual(core.eventTitleParts('カフェ【読書会】'),{title:'カフェ【読書会】',qualifiers:[]});
+ assert.deepEqual(core.eventTitleParts('【イベント名のみ】'),{title:'【イベント名のみ】',qualifiers:[]});
+ assert.deepEqual(core.eventTitleParts(null),{title:'',qualifiers:[]});
+ const original={...event,title:source};
+ assert.equal(core.buildPayload({...input,event:original},config,now).get('entry.1'),source);
+ assert.equal(original.title,source);
+});

@@ -1,6 +1,6 @@
 """Synthetic layout, text enlargement and keyboard/dialog quality checks."""
 from pathlib import Path
-import json,os,shutil
+import base64,json,os,shutil
 from playwright.sync_api import sync_playwright
 from registration_test_support import launch_browser, RegistrationHarness,EVENTS
 OUT=Path(os.environ.get('QUALITY_SCREENSHOT_DIR','/tmp/unity-quality-check'));OUT.mkdir(parents=True,exist_ok=True)
@@ -84,7 +84,52 @@ def motion_and_forced_colors(browser):
  assert page.locator('.event-option:has(input:checked)').evaluate('el=>getComputedStyle(el).borderTopWidth')=='2px'
  assert not clipping(page),clipping(page)
  assert not errors,errors;ctx.close()
-tests=[normal_sizes_and_touch,enlarged_calendar,selected_summary_stays_usable,short_dialog_starts_with_context,escape_returns_to_line_action,contrast_on_solid_surfaces,motion_and_forced_colors]
+def title_qualifiers_preserve_identity(browser):
+ h=RegistrationHarness()
+ original='【20代限定】【初参加・初心者🔰歓迎】 ボードゲームカフェ会'
+ h.state['events']=[{**EVENTS[0],'id':'qualified-one','title':original}]
+ ctx,page,errors=h.new_page(browser)
+ label=page.locator('.event-option:has(#event-qualified-one)')
+ assert label.locator('.event-qualifiers').count()==1,'source qualifiers are not separated from the main title'
+ assert label.locator('.event-content > strong').inner_text()=='ボードゲームカフェ会'
+ assert '20代限定' in label.inner_text() and '初参加・初心者🔰歓迎' in label.inner_text()
+ assert original in page.locator('#event-qualified-one').get_attribute('aria-label')
+ page.locator('#event-qualified-one').check();page.locator('#to-details').click()
+ assert original in page.locator('#selected-event').inner_text()
+ page.locator('#name').fill('Synthetic participant');page.locator('#experience-returning').check();page.locator('#review-button').click()
+ assert original in page.locator('#review-summary').inner_text()
+ page.locator('#send-button').click();page.locator('#result').wait_for()
+ assert h.posts[0]['entry.1834327533']==[original]
+ assert not errors,errors;ctx.close()
+def unbroken_metadata_stays_inside_card(browser):
+ h=RegistrationHarness();h.state['events']=[{**EVENTS[0],'id':'long-metadata','title':'VeryLongUnbrokenTitle'*14,'category':'UnbrokenCategory'*5,'location':'長い会場名'*45}]
+ ctx,page,errors=h.new_page(browser,width=320,height=900)
+ page.locator('#event-long-metadata').scroll_into_view_if_needed();page.screenshot(path=str(OUT/'unbroken-metadata-320.png'),full_page=False)
+ assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),'long category escapes its event card'
+ assert not clipping(page),clipping(page)
+ assert not errors,errors;ctx.close()
+def contrast_over_cafe_photo(browser):
+ for width in [390,1440]:
+  h=RegistrationHarness();ctx,page,errors=h.new_page(browser,width=width,height=900)
+  for selector in ['.intro-lead','.intro-note p','.intro-caption','footer > span','footer a']:
+   el=page.locator(selector)
+   if not el.is_visible():continue
+   foreground=el.evaluate('el=>getComputedStyle(el).color')
+   el.evaluate("el=>el.style.color='transparent'")
+   png=el.screenshot();el.evaluate("el=>el.style.removeProperty('color')")
+   ratio=page.evaluate(r'''async ([encoded,color]) => {
+    const image=new Image();image.src='data:image/png;base64,'+encoded;await image.decode();
+    const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;
+    const context=canvas.getContext('2d');context.drawImage(image,0,0);
+    const pixels=context.getImageData(0,0,image.width,image.height).data;
+    const lum=rgb=>rgb.map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
+    let minimum=1;for(let i=0;i<pixels.length;i+=4)minimum=Math.min(minimum,lum([pixels[i],pixels[i+1],pixels[i+2]]));
+    return (minimum+.05)/(lum(color.match(/\d+/g).slice(0,3).map(Number))+.05);
+   }''',[base64.b64encode(png).decode(),foreground])
+   print('photo contrast',width,selector,round(ratio,2))
+   assert ratio>=4.5,(width,selector,round(ratio,2),foreground)
+  assert not errors,errors;ctx.close()
+tests=[normal_sizes_and_touch,enlarged_calendar,selected_summary_stays_usable,short_dialog_starts_with_context,escape_returns_to_line_action,contrast_on_solid_surfaces,motion_and_forced_colors,title_qualifiers_preserve_identity,unbroken_metadata_stays_inside_card,contrast_over_cafe_photo]
 if os.environ.get('QUALITY_CASE'):tests=[t for t in tests if t.__name__==os.environ['QUALITY_CASE']]
 failures=[]
 with sync_playwright() as p:
