@@ -3,11 +3,11 @@ from pathlib import Path
 from datetime import datetime, timezone
 import shutil,os
 from playwright.sync_api import sync_playwright
-from registration_test_support import RegistrationHarness, ROOT, ORIGIN, EVENTS
+from registration_test_support import launch_browser, RegistrationHarness, ROOT, ORIGIN, EVENTS
 OUT=Path(os.environ.get('DESIGN_SCREENSHOT_DIR','/tmp/unity-design-check'));OUT.mkdir(parents=True,exist_ok=True)
 harness=RegistrationHarness();state=harness.state;posts=harness.posts;growth=harness.growth;route=harness.route
 with sync_playwright() as p:
- browser=p.chromium.launch(executable_path=shutil.which('chromium'),args=['--no-sandbox'])
+ browser=launch_browser(p)
  ctx=browser.new_context(viewport={'width':390,'height':844},reduced_motion='reduce');ctx.route('**/*',route)
  page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
  page.clock.install(time=datetime(2026,12,2,9,0,tzinfo=timezone.utc))

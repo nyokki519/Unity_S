@@ -2,7 +2,7 @@
 from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
 from datetime import datetime, timezone
-import json, mimetypes
+import json, mimetypes, os, shutil
 ROOT=Path(__file__).resolve().parents[1]
 ORIGIN='https://nyokki519.github.io/Unity_S/'
 EVENTS=[
@@ -12,6 +12,15 @@ EVENTS=[
  {'id':'jan-two','title':'ボードゲームを楽しむ休日','startsAt':'2027-01-03T05:00:00Z','endsAt':None,'location':None,'category':'ボードゲーム会','url':None},
  {'id':'feb-one','title':'冬の交流カフェ会','startsAt':'2027-02-07T05:00:00Z','endsAt':None,'location':None,'category':'カフェ会','url':None},
 ]
+def launch_browser(playwright):
+ mode=os.environ.get('REGISTRATION_BROWSER','chromium')
+ if mode=='webkit':
+  options={'executable_path':os.environ['WEBKIT_EXECUTABLE']} if os.environ.get('WEBKIT_EXECUTABLE') else {}
+  return playwright.webkit.launch(headless=True,**options)
+ if mode=='chromium':
+  return playwright.chromium.launch(executable_path=shutil.which('chromium'),headless=True,args=['--no-sandbox'])
+ raise ValueError('Unsupported registration browser')
+
 class RegistrationHarness:
  def __init__(self):
   self.state={'events':[dict(e) for e in EVENTS],'failure':False,'claim':False,'claim_pending':False,'feed_pending':False,'send_pending':False,'send_failure':False}

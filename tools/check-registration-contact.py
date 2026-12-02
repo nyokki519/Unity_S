@@ -2,7 +2,7 @@
 import shutil,os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from registration_test_support import RegistrationHarness,ORIGIN
+from registration_test_support import launch_browser, RegistrationHarness,ORIGIN
 OUT=Path(os.environ.get('CONTACT_SCREENSHOT_DIR','/tmp/unity-contact-check'));OUT.mkdir(parents=True,exist_ok=True)
 def enter_review(page,name='Synthetic participant'):
  page.locator('#event-dec-one').check();page.locator('#to-details').click()
@@ -64,7 +64,7 @@ def stale_refresh_during_send(browser):
  assert not errors,errors;ctx.close()
 failures=[]
 with sync_playwright() as p:
- browser=p.chromium.launch(executable_path=shutil.which('chromium'),args=['--no-sandbox'])
+ browser=launch_browser(p)
  for test in [validation_focus,delayed_qr_copy,immutable_send,stale_refresh_during_send]:
   try:test(browser);print('PASS',test.__name__)
   except AssertionError as e:failures.append((test.__name__,str(e)));print('FAIL',test.__name__,str(e))

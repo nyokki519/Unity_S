@@ -163,7 +163,11 @@
     $("public-events").setAttribute("aria-required", String(!manual));
     for (const input of $("event-list").querySelectorAll("input")) input.required = !manual;
     $("selected-choice").hidden = !choice || manual;
-    $("selection-status").textContent = choice ? eventDateLabel(choice) + " / " + choice.title : "";
+    $("selection-status").replaceChildren();
+    if (choice) $("selection-status").append(
+      node("span", eventDateLabel(choice), "selection-date"),
+      node("strong", choice.title, "selection-name"),
+    );
     $("selection-hint").hidden = Boolean(choice) && !manual;
     $("selection-hint").textContent = manual ? "イベント名と参加日を入力して、次へ。" : "イベントを1つ選んで、次へ。";
     $("show-selected-month").hidden = !choice || !activeMonth || choice.special || choice.date.slice(0, 7) === activeMonth;
@@ -506,7 +510,21 @@
     $("line-send-step").textContent=claimCode ? "入力済みのメッセージを、そのまま送信する" : `「${contactMessage()}」と入力して送信する`;
     prompt.hidden=false;
     if(typeof prompt.showModal==='function')prompt.showModal();else prompt.setAttribute('open','');
-
+    prompt.scrollTop = 0;
+    $("line-send-title").focus({preventScroll: true});
+  });
+  $("line-send-dialog").addEventListener("keydown", (event) => {
+    if (event.key !== "Tab") return;
+    const first = $("dialog-line-link"), last = $("close-line-send"), active = document.activeElement;
+    if (event.shiftKey && (active === first || active === $("line-send-title"))) {
+      event.preventDefault(); last.focus();
+    } else if (!event.shiftKey && active === last) {
+      event.preventDefault(); first.focus();
+    }
+  });
+  $("line-send-dialog").addEventListener("close", () => {
+    $("line-send-dialog").hidden = true;
+    if (!$("result").hidden) $("line-link").focus();
   });
   $("close-line-send").addEventListener("click",()=>{ const prompt=$("line-send-dialog"); if(typeof prompt.close==='function')prompt.close();else prompt.removeAttribute('open'); prompt.hidden=true; $("line-link").focus(); });
   $("copy-line").addEventListener("click", async () => {

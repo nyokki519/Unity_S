@@ -2,7 +2,7 @@
 import shutil
 from datetime import datetime,timezone
 from playwright.sync_api import sync_playwright
-from registration_test_support import RegistrationHarness
+from registration_test_support import launch_browser, RegistrationHarness
 
 def enter_details(page):
  page.locator('#event-dec-one').check();page.locator('#to-details').click()
@@ -44,7 +44,7 @@ def manual_date_expires_in_review(browser):
  assert not errors,errors;ctx.close()
 failures=[]
 with sync_playwright() as p:
- browser=p.chromium.launch(executable_path=shutil.which('chromium'),args=['--no-sandbox'])
+ browser=launch_browser(p)
  for test in [auto_refresh_keeps_filter_focus,event_expires_in_details,event_expires_in_review,manual_date_expires_in_review]:
   try:test(browser);print('PASS',test.__name__)
   except AssertionError as e:failures.append((test.__name__,str(e)));print('FAIL',test.__name__,str(e))
