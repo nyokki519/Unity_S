@@ -210,3 +210,23 @@ test('January choices are accepted in a three-month feed with legacy two-month c
  assert.deepEqual(result.events.map(e=>e.id),['january']);
  assert.deepEqual(core.normalizeFeed({...feed,months:['2026-11','2026-12'],events:[jan]},date).events,[]);
 });
+
+test('event month choices are ordered, unique and exclude the pinned special card', () => {
+  const special=core.withSpecialEvents([],new Date('2026-12-02T00:00:00Z'))[0];
+  const december={...event,id:'dec',date:'2026-12-06',startsAt:'2026-12-06T13:00:00+09:00'};
+  const january={...event,id:'jan',date:'2027-01-03',startsAt:'2027-01-03T13:00:00+09:00'};
+  assert.deepEqual(core.eventMonths([special,january,december,{...december,id:'dec-two'}]),['2026-12','2027-01']);
+  assert.deepEqual(core.eventMonths([special]),[]);
+  assert.deepEqual(core.eventMonths([]),[]);
+});
+test('month filtering keeps the special event pinned without mutating or changing selection data', () => {
+  const special=core.withSpecialEvents([],new Date('2026-12-02T00:00:00Z'))[0];
+  const december={...event,id:'dec',date:'2026-12-06',startsAt:'2026-12-06T13:00:00+09:00'};
+  const january={...event,id:'jan',date:'2027-01-03',startsAt:'2027-01-03T13:00:00+09:00'};
+  const events=[special,december,january];
+  assert.deepEqual(core.filterEventsByMonth(events,'2027-01').map(e=>e.id),[special.id,'jan']);
+  assert.deepEqual(core.filterEventsByMonth(events,'2027-02').map(e=>e.id),[special.id]);
+  assert.deepEqual(core.filterEventsByMonth(events,'').map(e=>e.id),events.map(e=>e.id));
+  assert.equal(core.filterEventsByMonth(events,'2027-01')[1],january);
+  assert.equal(events.length,3);
+});
