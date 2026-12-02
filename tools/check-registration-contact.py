@@ -51,17 +51,24 @@ def immutable_send(browser):
  page.screenshot(path=str(OUT/'03-send-line-dialog.png'),full_page=False)
  assert not errors,errors;ctx.close()
 def stale_refresh_during_send(browser):
- h=RegistrationHarness();h.state['send_pending']=True
- ctx,page,errors=h.new_page(browser)
- h.state['feed_pending']=True;page.locator('#refresh-events').click();page.wait_for_timeout(50)
- enter_review(page);page.locator('#send-button').click();page.wait_for_timeout(80)
- assert h.pending_feeds and h.pending_sends
- h.state['events']=[];h.release_feeds();page.wait_for_timeout(80)
- assert page.locator('#review').is_visible(),'late refresh navigated away during a submission'
- assert page.locator('#refresh-events').is_disabled()
- h.release_sends();page.locator('#result').wait_for()
- assert len(h.posts)==1 and 'Synthetic participant' in page.locator('#result-summary').inner_text()
- assert not errors,errors;ctx.close()
+ for outcome in ['removed','failure','unchanged']:
+  h=RegistrationHarness();h.state['send_pending']=True
+  ctx,page,errors=h.new_page(browser)
+  h.state['feed_pending']=True;page.locator('#refresh-events').click();page.wait_for_timeout(50)
+  enter_review(page);page.locator('#send-button').click();page.wait_for_timeout(80)
+  assert h.pending_feeds
+  assert not h.posts,'published submission did not wait for the active refresh'
+  if outcome=='removed':h.state['events']=[]
+  if outcome=='failure':h.state['failure']=True
+  h.release_feeds();page.wait_for_timeout(100)
+  if outcome=='unchanged':
+   assert h.pending_sends and len(h.posts)==1
+   h.release_sends();page.locator('#result').wait_for()
+  else:
+   assert page.locator('#event-step').is_visible(),'invalidated event was not returned to selection'
+   assert not h.posts,'invalidated event was submitted after refresh'
+   assert page.locator('#name').input_value()=='Synthetic participant'
+  assert not errors,errors;ctx.close()
 failures=[]
 with sync_playwright() as p:
  browser=launch_browser(p)

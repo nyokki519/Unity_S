@@ -7,12 +7,15 @@
     form = $("form");
   const panels = ["event-step", "details", "review"];
   let current = "event-step",
-    events = [],
+    events = core.withSpecialEvents([]),
     selectedId = "",
     activeMonth = "",
     selectedSnapshot = "",
     busy = false,
+    pendingRefresh = null,
+    preparing = false,
     sent = false,
+    leftAfterSend = false,
     submittedExperience = null,
     claimInfo = null,
     claimCode = null;
@@ -233,6 +236,7 @@
         content.append(node("small", "会場は別途ご案内", "event-location"));
       }
       radio.addEventListener("change", () => {
+        initialSelection = false;
         selectedId = event.id;
         selectedSnapshot = signature(event);
         $("manual-toggle").checked = false;
@@ -293,13 +297,19 @@
       clearTimeout(timer);
     }
   }
-  async function refresh() {
+  function refresh() {
+    if (busy || sent) return pendingRefresh;
+    pendingRefresh = refreshFeed();
+    return pendingRefresh;
+  }
+  async function refreshFeed() {
     if (busy || sent) return;
     busy = true;
     $("refresh-events").disabled = true;
     $("feed-status").textContent = "イベントを読み込んでいます。";
     $("feed-status").dataset.state = "loading";
     $("event-loading").hidden = events.length > 0;
+    if (events.length && events.every(e => e.special)) $("filter-status").textContent = "特別枠は選択できます。通常イベントを読み込んでいます。";
     $("public-events").setAttribute("aria-busy", "true");
     try {
       let feed;
@@ -370,7 +380,7 @@
             ? "イベント一覧を取得できませんでした。"
             : "イベントの応答を確認できませんでした。") +
         " 案内を受けたイベントは自由入力できます。";
-      if (current !== "event-step") show("event-step");
+      if (!$("manual-toggle").checked && !selected() && current !== "event-step") show("event-step");
     } finally {
       busy = false;
       $("event-loading").hidden = true;
@@ -379,6 +389,7 @@
     }
   }
   $("manual-toggle").addEventListener("change", () => {
+    initialSelection = false;
     toggleManual();
     errors({});
   });
@@ -435,7 +446,16 @@
   });
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (sent || !ready || current !== "review") return;
+    if (sent || preparing || !ready || current !== "review") return;
+    // Only remote selections depend on the in-flight public listing.
+    if (busy && data().mode === "published" && !selected()?.special) {
+      preparing = true;
+      $("sending-status").textContent = "イベントの最新情報を確認しています。";
+      await pendingRefresh;
+      preparing = false;
+      $("sending-status").textContent = "";
+      if (sent || current !== "review") return;
+    }
     if (!validate(true)) return;
     let body, submission;
     try {
@@ -462,14 +482,17 @@
     for (const control of form.querySelectorAll("input, button, select, textarea")) control.disabled = true;
     $("sending-status").textContent = "送信処理中です。画面を閉じずにお待ちください。";
     await claimReady;
+    if (leftAfterSend) return;
     const publicEventId = config.entries?.eventId ? body.get(config.entries.eventId) : null;
     if (claimInfo && claimInfo.entry !== window.UnityGrowthConfig?.formEntry && (submission.mode === "manual" || (publicEventId && publicEventId.length <= 128))) {
       try {
         const claim = await window.UnityQrClaim.create(window.crypto);
+        if (leftAfterSend) return;
         body.set(claimInfo.entry, claim.hash);
         claimCode = claim.code;
       } catch { claimCode = null; }
     }
+    if (leftAfterSend) return;
     form.dispatchEvent(new Event("unity:registration-send"));
     $("send-button").disabled = true;
     $("sending-status").textContent = "送信処理中です。";
@@ -490,6 +513,7 @@
     } finally {
       clearTimeout(timer);
     }
+    if (leftAfterSend) return;
     for (const panel of panels) $(panel).hidden = true;
     $("result").hidden = false;
     $("result-title").textContent = transport
@@ -552,6 +576,14 @@
     $("review-button").disabled = true;
     $("send-button").disabled = true;
   }
+  const localRequested = events.find(e => e.id === requestedId || e.aliases.includes(requestedId));
+  if (localRequested) {
+    selectedId = localRequested.id;
+    selectedSnapshot = signature(localRequested);
+    initialSelection = false;
+  }
+  renderMonthFilters();
+  renderEvents();
   refresh();
   setInterval(() => {
     const focused = document.activeElement;
@@ -564,6 +596,7 @@
   });
   // Form values remain memory-only and are removed from the back/forward cache.
   window.addEventListener("pagehide", () => {
+    if (sent) leftAfterSend = true;
     $("dialog-line-link").href=originalLineUrl;
     if($("line-send-dialog").open && typeof $("line-send-dialog").close==='function')$("line-send-dialog").close();
     $("line-send-dialog").removeAttribute('open');$("line-send-dialog").hidden=true;
@@ -575,9 +608,14 @@
       $("copy-status").textContent = "";
     }
     form.reset();
+    $("selected-event").replaceChildren();
     $("review-summary").replaceChildren();
     $("result-summary").replaceChildren();
     if (sent) {
+      $("line-link").href = originalLineUrl;
+      $("line-link").textContent = "公式LINEへ問い合わせる ↗";
+      $("result-line-guide").textContent = "再申込せず、公式LINEへお問い合わせください。";
+      $("copy-line").hidden = true;
       for (const panel of panels) $(panel).hidden = true;
       $("result").hidden = false;
       $("result-title").textContent = "送信結果を確認できません";
