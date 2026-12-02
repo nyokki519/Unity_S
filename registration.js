@@ -9,6 +9,7 @@
   let current = "event-step",
     events = [],
     selectedId = "",
+    activeMonth = "",
     selectedSnapshot = "",
     busy = false,
     sent = false,
@@ -138,9 +139,49 @@
       target.append(row);
     }
   }
-  function renderEvents() {
+  function updateSelection() {
+    const choice = selected(), manual = $("manual-toggle").checked;
+    $("selected-choice").hidden = !choice || manual;
+    $("selection-status").textContent = choice ? eventDateLabel(choice) + " / " + choice.title : "";
+    $("selection-hint").hidden = Boolean(choice) && !manual;
+    $("selection-hint").textContent = manual ? "イベント名と参加日を入力して、次へ。" : "イベントを1つ選んで、次へ。";
+    $("show-selected-month").hidden = !choice || !activeMonth || choice.special || choice.date.slice(0, 7) === activeMonth;
+  }
+  function setMonth(month) {
+    activeMonth = month;
+    for (const button of $("month-filters").querySelectorAll("button"))
+      button.setAttribute("aria-pressed", String(button.dataset.month === activeMonth));
+    renderEvents();
+  }
+  function renderMonthFilters() {
+    const months = core.eventMonths(events);
+    if (activeMonth && !months.includes(activeMonth)) activeMonth = "";
     const fragment = document.createDocumentFragment();
-    for (const event of events) {
+    for (const month of ["", ...months]) {
+      const count = events.filter(e => !e.special && (!month || e.date.startsWith(month))).length;
+      const title = month ? Number(month.slice(5)) + "月" : "すべて";
+      const button = node("button", undefined, "month-filter");
+      button.append(node("span", title), node("span", String(count), "month-count"));
+      button.setAttribute("aria-label", title + " " + count + "件");
+      button.type = "button";
+      button.dataset.month = month;
+      button.setAttribute("aria-pressed", String(month === activeMonth));
+      if (month) button.setAttribute("aria-label", Number(month.slice(0,4)) + "年" + title + " " + count + "件");
+      button.addEventListener("click", () => setMonth(month));
+      fragment.append(button);
+    }
+    $("month-filters").replaceChildren(fragment);
+    $("month-filters").hidden = months.length < 2;
+  }
+  $("show-selected-month").addEventListener("click", () => {
+    const choice = selected();
+    if (!choice) return;
+    setMonth(choice.special ? "" : choice.date.slice(0, 7));
+    document.getElementById("event-" + choice.id)?.focus();
+  });
+  function renderEvents() {
+    const visible = core.filterEventsByMonth(events, activeMonth), fragment = document.createDocumentFragment();
+    for (const event of visible) {
       const label = node("label", undefined, event.special ? "event-option event-option-special" : "event-option");
       const radio = node("input");
       radio.type = "radio";
@@ -149,22 +190,18 @@
       radio.id = "event-" + event.id;
       radio.checked = event.id === selectedId;
       radio.setAttribute("aria-describedby", "error-event");
-      const content = node("span");
+      const calendar = node("span", undefined, "event-calendar");
+      calendar.setAttribute("aria-hidden", "true");
+      calendar.append(node("span", Number(event.date.slice(5,7)) + "月"), node("strong", event.date.slice(8)));
+      const content = node("span", undefined, "event-content");
       if (event.special) content.append(node("span", "12/19 Unity SPECIAL EVENT", "special-event-badge"));
-      content.append(
-        node(
-          "div",
-          eventDateLabel(event),
-          "event-date",
-        ),
-        node("strong", event.special ? "クリスマス🤶＆大忘年会" : event.title),
-        node("small", event.location || "会場はイベントの案内をご確認ください"),
-      );
+      else if (event.category) content.append(node("span", event.category, "event-category"));
+      content.append(node("span", eventDateLabel(event), "event-date"), node("strong", event.special ? "クリスマス🤶＆大忘年会" : event.title), node("small", event.location || "会場は案内をご確認ください", "event-location"));
       if (event.special) {
         content.querySelector(".event-date").hidden = true;
         content.insertBefore(node("span", "欲張りparty🎉", "special-event-subtitle"), content.querySelector("small"));
         content.querySelector("small").textContent = "12月19日(土) · 19:30〜";
-        content.append(node("small", "会場は別途ご案内"));
+        content.append(node("small", "会場は別途ご案内", "event-location"));
       }
       radio.addEventListener("change", () => {
         selectedId = event.id;
@@ -172,11 +209,15 @@
         $("manual-toggle").checked = false;
         toggleManual();
         errors({});
+        updateSelection();
       });
-      label.append(radio, content);
+      label.append(calendar, content, radio);
       fragment.append(label);
     }
     $("event-list").replaceChildren(fragment);
+    const regular = visible.filter(e => !e.special).length;
+    $("filter-status").textContent = "通常" + regular + "件" + (visible.some(e => e.special) ? " · 特別枠は全月に表示" : "");
+    updateSelection();
   }
   function toggleManual() {
     const manual = $("manual-toggle").checked;
@@ -190,6 +231,7 @@
       for (const input of $("event-list").querySelectorAll("input"))
         input.checked = false;
     }
+    updateSelection();
   }
   async function fetchFeed(url) {
     if (
@@ -227,6 +269,9 @@
     busy = true;
     $("refresh-events").disabled = true;
     $("feed-status").textContent = "イベントを読み込んでいます。";
+    $("feed-status").dataset.state = "loading";
+    $("event-loading").hidden = events.length > 0;
+    $("public-events").setAttribute("aria-busy", "true");
     try {
       let feed;
       try {
@@ -269,11 +314,13 @@
             "指定されたイベントは選択できません。一覧から選ぶか自由入力をご利用ください。";
       }
       initialSelection = false;
+      renderMonthFilters();
       renderEvents();
+      $("feed-status").dataset.state = "ready";
       $("feed-status").textContent =
         note ||
         (events.length
-          ? "参加するイベントを選んでください。"
+          ? ""
           : "現在、選択できる公開イベントはありません。案内を受けたイベントは自由入力できます。");
     } catch (error) {
       events = core.withSpecialEvents([]);
@@ -281,7 +328,10 @@
         selectedId = "";
         selectedSnapshot = "";
       }
+      renderMonthFilters();
       renderEvents();
+      $("feed-status").dataset.state = "error";
+      $("filter-status").textContent = events.length ? "特別イベントのみ表示しています" : "";
       $("feed-status").textContent =
         (error.name === "AbortError"
           ? "イベントの読み込みがタイムアウトしました。"
@@ -292,6 +342,8 @@
       if (current !== "event-step") show("event-step");
     } finally {
       busy = false;
+      $("event-loading").hidden = true;
+      $("public-events").setAttribute("aria-busy", "false");
       $("refresh-events").disabled = false;
     }
   }

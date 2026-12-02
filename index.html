@@ -39,9 +39,8 @@
       <section class="intro">
         <p class="eyebrow">MEET. CONNECT. GROW.</p>
         <h1>次の出会いを、ここから。</h1>
-        <p>
-          Unityのイベント参加申込。<br />気になるイベントを選んで、お申し込みください。
-        </p>
+        <p class="intro-lead">気になるイベントから、<br />新しいつながりをはじめよう。</p>
+        <div class="intro-visual" aria-hidden="true"><span>GOOD PEOPLE.<br />GOOD TIME.</span></div>
         <div class="intro-note">
           <img src="assets/unity-logo.webp" width="396" height="403" alt="" decoding="async" />
           <div>
@@ -51,17 +50,16 @@
             </p>
           </div>
         </div>
-        <p class="small">
-          開催日時は日本時間です。募集状況・参加費は各イベントの案内をご確認ください。
-        </p>
+        <p class="intro-caption">申込後のご連絡は公式LINEで。<br />開催日時・参加費は各イベントの案内をご確認ください。</p>
       </section>
       <section
         class="card"
         id="registration"
         aria-labelledby="registration-title"
       >
-        <p class="eyebrow">EVENT REGISTRATION</p>
-        <h2 id="registration-title">参加申込</h2>
+        <p class="eyebrow">JOIN US</p>
+        <h2 id="registration-title">イベントに申し込む</h2>
+        <p class="card-intro">イベントを選んで、お名前を入力。</p>
         <ol class="steps" aria-label="申込の手順">
           <li id="step-event" aria-current="step"><span>1</span>イベント</li>
           <li id="step-details"><span>2</span>参加者情報</li>
@@ -87,18 +85,23 @@
           method="post"
         >
           <section id="event-step" aria-labelledby="event-title">
-            <h3 id="event-title" tabindex="-1">参加するイベント</h3>
             <div class="feed-heading">
-              <p id="feed-label" class="small">公開イベント</p>
+              <h3 id="event-title" tabindex="-1">参加するイベント</h3>
               <button type="button" class="text-button" id="refresh-events">
                 更新する
               </button>
             </div>
+            <p id="feed-label" class="sr-only">公開イベント</p>
             <p id="feed-status" class="small" role="status" aria-live="polite">
               イベントを読み込んでいます。
             </p>
-            <fieldset>
+            <div class="event-toolbar">
+              <div id="month-filters" class="month-filters" role="group" aria-label="開催月で絞り込む"></div>
+              <p id="filter-status" class="filter-status" role="status" aria-live="polite"></p>
+            </div>
+            <fieldset id="public-events" aria-describedby="error-event">
               <legend class="sr-only">公開イベントを選ぶ</legend>
+              <div id="event-loading" class="event-loading" aria-hidden="true" hidden><span></span><span></span><span></span></div>
               <div id="event-list"></div>
             </fieldset>
             <p class="error" id="error-event" role="alert"></p>
@@ -131,9 +134,15 @@
                 <p class="error" id="error-date" role="alert"></p>
               </div>
             </fieldset>
-            <button type="button" id="to-details" class="primary">
-              参加者情報へ →
-            </button>
+            <div class="event-actions">
+              <div id="selected-choice" class="selected-choice" hidden>
+                <span class="selection-label">選択中のイベント</span>
+                <p id="selection-status" role="status" aria-live="polite"></p>
+                <button type="button" id="show-selected-month" class="text-button" hidden>選択した月へ戻る</button>
+              </div>
+              <p id="selection-hint" class="action-hint">イベントを1つ選んで、次へ。</p>
+              <button type="button" id="to-details" class="primary">参加者情報へ <span aria-hidden="true">→</span></button>
+            </div>
           </section>
           <section id="details" hidden aria-labelledby="details-title">
             <h3 id="details-title" tabindex="-1">参加者情報</h3>
