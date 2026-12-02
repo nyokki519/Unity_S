@@ -96,6 +96,20 @@
     const d = data(),
       values = core.validateRegistration(d);
     if (!all) for (const key of ["name", "experience"]) delete values[key];
+    $("date").min = core.japanDate(new Date());
+    if (values.event) {
+      const expired = d.event && Date.parse(d.event.startsAt) <= Date.now();
+      events = events.filter(e => Date.parse(e.startsAt) > Date.now());
+      selectedId = "";
+      selectedSnapshot = "";
+      renderMonthFilters();
+      renderEvents();
+      if (expired) values.event = "このイベントは開始時刻を過ぎています。別のイベントをお選びください。";
+    }
+    if (Object.keys(values).length) {
+      const panel = values.event || values.eventName || values.date ? "event-step" : "details";
+      if (current !== panel) show(panel);
+    }
     return errors(values);
   }
   function show(id) {
@@ -414,10 +428,7 @@
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (sent || !ready || current !== "review") return;
-    if (!validate(true)) {
-      show("details");
-      return;
-    }
+    if (!validate(true)) return;
     let body, submission;
     try {
       submission = data();
@@ -521,12 +532,10 @@
   }
   refresh();
   setInterval(() => {
-    if (
-      !document.hidden &&
-      current === "event-step" &&
-      !$("event-list").contains(document.activeElement)
-    )
-      refresh();
+    const focused = document.activeElement;
+    const interacting = focused && $("event-step").contains(focused) &&
+      focused.matches("input,button,select,textarea,a");
+    if (!document.hidden && current === "event-step" && !interacting) refresh();
   }, 300000);
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && current === "event-step") refresh();

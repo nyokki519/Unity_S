@@ -23,3 +23,4 @@ jobs:
       - run: python tools/check-registration-browser.py
       - run: python tools/check-registration-design.py
       - run: python tools/check-registration-contact.py
+      - run: python tools/check-registration-edgecases.py
