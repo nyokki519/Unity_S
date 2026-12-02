@@ -228,12 +228,19 @@
       else if (event.category) content.append(node("span", event.category, "event-category"));
       content.append(node("span", eventDateLabel(event), "event-date"), node("strong", event.special ? "クリスマス🤶＆大忘年会" : titleParts.title), node("small", event.location || "会場は案内をご確認ください", "event-location"));
       if (!event.special && titleParts.qualifiers.length) content.insertBefore(
-        node("span", titleParts.qualifiers.map(text => "【" + text + "】").join(""), "event-qualifiers"), content.querySelector("small"));
+        node("span", titleParts.qualifiers.join(" · "), "event-qualifiers"), content.querySelector("small"));
       if (event.special) {
         content.querySelector(".event-date").hidden = true;
         content.insertBefore(node("span", "欲張りparty🎉", "special-event-subtitle"), content.querySelector("small"));
         content.querySelector("small").textContent = "12月19日(土) · 19:30〜";
         content.append(node("small", "会場は別途ご案内", "event-location"));
+      }
+      if (!event.special) {
+        const meta = node("span", undefined, "event-meta");
+        const category = content.querySelector(".event-category");
+        if (category) meta.append(category);
+        meta.append(content.querySelector(".event-date"));
+        content.prepend(meta);
       }
       radio.addEventListener("change", () => {
         initialSelection = false;

@@ -229,3 +229,19 @@ footer a { display: inline-flex; align-items: center; min-height: 44px; }
 @media (max-height: 650px) { .event-actions:has(#selected-choice:not([hidden])) { position: static; } }
 
 .event-qualifiers { display: block; margin-top: 6px; color: #52654f; font-size: 12px; line-height: 1.8; overflow-wrap: anywhere; }
+
+/* Compact ordinary events: give the name the full card width. */
+.event-option:not(.event-option-special) { display: block; position: relative; padding: 12px 13px; }
+.event-option:not(.event-option-special) > .event-calendar { display: none; }
+.event-option:not(.event-option-special) > input { position: absolute; top: 12px; right: 13px; margin: 0; }
+.event-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 8px; padding-right: 23px; margin-bottom: 5px; }
+.event-meta .event-category { margin: 0; }
+.event-meta .event-date { font-size: 12px; line-height: 1.6; margin: 0; }
+.event-option:not(.event-option-special) .event-content > strong { font-size: 15px; line-height: 1.5; text-wrap: wrap; }
+.event-option:not(.event-option-special) .event-qualifiers { margin-top: 3px; font-size: 11.5px; line-height: 1.6; }
+.event-option:not(.event-option-special) .event-location { margin-top: 3px; font-size: 11px; line-height: 1.6; }
+@media (max-width: 360px) {
+  .event-option:not(.event-option-special) { padding: 11px 10px; }
+  .event-option:not(.event-option-special) .event-content > strong { font-size: 14px; }
+  .event-option:not(.event-option-special) .event-qualifiers { font-size: 11px; }
+}
