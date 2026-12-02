@@ -7,11 +7,15 @@
     form = $("form");
   const panels = ["event-step", "details", "review"];
   let current = "event-step",
-    events = [],
+    events = core.withSpecialEvents([]),
     selectedId = "",
+    activeMonth = "",
     selectedSnapshot = "",
     busy = false,
+    pendingRefresh = null,
+    preparing = false,
     sent = false,
+    leftAfterSend = false,
     submittedExperience = null,
     claimInfo = null,
     claimCode = null;
@@ -27,7 +31,11 @@
         const info = await response.json();
         if (helper.validate(info, config.entries) && info.entry !== window.UnityGrowthConfig?.formEntry) claimInfo = info;
       }
-    } catch {} finally { clearTimeout(timer); }
+    } catch {} finally {
+      clearTimeout(timer);
+      updateLineGuide();
+      if (current === "review" && !sent) summary($("review-summary"));
+    }
   }
   const requestedId = new URL(location.href).searchParams.get("event_id");
   let initialSelection = true;
@@ -73,11 +81,13 @@
       if (input)
         input.setAttribute("aria-invalid", values[key] ? "true" : "false");
     }
+    $("public-events").setAttribute("aria-invalid", values.event ? "true" : "false");
+    form.querySelector(".experience-field").setAttribute("aria-invalid", values.experience ? "true" : "false");
     const first = Object.keys(values)[0];
     if (first) {
       const target =
         first === "event"
-          ? $("manual-toggle")
+          ? $("event-list").querySelector("input") || $("manual-toggle")
           : first === "experience"
             ? $("experience-first")
             : $(first);
@@ -89,6 +99,20 @@
     const d = data(),
       values = core.validateRegistration(d);
     if (!all) for (const key of ["name", "experience"]) delete values[key];
+    $("date").min = core.japanDate(new Date());
+    if (values.event) {
+      const expired = d.event && Date.parse(d.event.startsAt) <= Date.now();
+      events = events.filter(e => Date.parse(e.startsAt) > Date.now());
+      selectedId = "";
+      selectedSnapshot = "";
+      renderMonthFilters();
+      renderEvents();
+      if (expired) values.event = "このイベントは開始時刻を過ぎています。別のイベントをお選びください。";
+    }
+    if (Object.keys(values).length) {
+      const panel = values.event || values.eventName || values.date ? "event-step" : "details";
+      if (current !== panel) show(panel);
+    }
     return errors(values);
   }
   function show(id) {
@@ -107,9 +131,8 @@
           : "review-title";
     $(heading).focus();
   }
-  function summary(target) {
-    const d = data(),
-      manual = d.mode === "manual";
+  function summary(target, d = data()) {
+    const manual = d.mode === "manual";
     const event = d.event;
     const rows = [
       ["イベント", manual ? d.eventName : event?.title],
@@ -129,7 +152,7 @@
       ],
       ["お名前", d.name],
       ["参加経験", d.experience === "first" ? "初めて" : "参加したことがある"],
-      ["LINEで送る文", core.lineMessage(d.experience)],
+      ["LINEの案内", claimInfo ? "完了画面から専用メッセージを送信" : `「${core.lineMessage(d.experience)}」を送信`],
     ];
     target.replaceChildren();
     for (const [title, value] of rows) {
@@ -138,9 +161,55 @@
       target.append(row);
     }
   }
-  function renderEvents() {
+  function updateSelection() {
+    const choice = selected(), manual = $("manual-toggle").checked;
+    $("public-events").setAttribute("aria-required", String(!manual));
+    for (const input of $("event-list").querySelectorAll("input")) input.required = !manual;
+    $("selected-choice").hidden = !choice || manual;
+    $("selection-status").replaceChildren();
+    if (choice) $("selection-status").append(
+      node("span", eventDateLabel(choice), "selection-date"),
+      node("strong", choice.title, "selection-name"),
+    );
+    $("selection-hint").hidden = Boolean(choice) && !manual;
+    $("selection-hint").textContent = manual ? "イベント名と参加日を入力して、次へ。" : "イベントを1つ選んで、次へ。";
+    $("show-selected-month").hidden = !choice || !activeMonth || choice.special || choice.date.slice(0, 7) === activeMonth;
+  }
+  function setMonth(month) {
+    activeMonth = month;
+    for (const button of $("month-filters").querySelectorAll("button"))
+      button.setAttribute("aria-pressed", String(button.dataset.month === activeMonth));
+    renderEvents();
+  }
+  function renderMonthFilters() {
+    const months = core.eventMonths(events);
+    if (activeMonth && !months.includes(activeMonth)) activeMonth = "";
     const fragment = document.createDocumentFragment();
-    for (const event of events) {
+    for (const month of ["", ...months]) {
+      const count = events.filter(e => !e.special && (!month || e.date.startsWith(month))).length;
+      const title = month ? Number(month.slice(5)) + "月" : "すべて";
+      const button = node("button", undefined, "month-filter");
+      button.append(node("span", title), node("span", String(count), "month-count"));
+      button.setAttribute("aria-label", title + " " + count + "件");
+      button.type = "button";
+      button.dataset.month = month;
+      button.setAttribute("aria-pressed", String(month === activeMonth));
+      if (month) button.setAttribute("aria-label", Number(month.slice(0,4)) + "年" + title + " " + count + "件");
+      button.addEventListener("click", () => setMonth(month));
+      fragment.append(button);
+    }
+    $("month-filters").replaceChildren(fragment);
+    $("month-filters").hidden = months.length < 2;
+  }
+  $("show-selected-month").addEventListener("click", () => {
+    const choice = selected();
+    if (!choice) return;
+    setMonth(choice.special ? "" : choice.date.slice(0, 7));
+    document.getElementById("event-" + choice.id)?.focus();
+  });
+  function renderEvents() {
+    const visible = core.filterEventsByMonth(events, activeMonth), fragment = document.createDocumentFragment();
+    for (const event of visible) {
       const label = node("label", undefined, event.special ? "event-option event-option-special" : "event-option");
       const radio = node("input");
       radio.type = "radio";
@@ -149,34 +218,39 @@
       radio.id = "event-" + event.id;
       radio.checked = event.id === selectedId;
       radio.setAttribute("aria-describedby", "error-event");
-      const content = node("span");
+      const calendar = node("span", undefined, "event-calendar");
+      calendar.setAttribute("aria-hidden", "true");
+      calendar.append(node("span", Number(event.date.slice(5,7)) + "月"), node("strong", event.date.slice(8)));
+      const content = node("span", undefined, "event-content");
+      const titleParts = core.eventTitleParts(event.title);
+      if (!event.special) radio.setAttribute("aria-label", eventDateLabel(event) + " " + event.title + (event.location ? " " + event.location : ""));
       if (event.special) content.append(node("span", "12/19 Unity SPECIAL EVENT", "special-event-badge"));
-      content.append(
-        node(
-          "div",
-          eventDateLabel(event),
-          "event-date",
-        ),
-        node("strong", event.special ? "クリスマス🤶＆大忘年会" : event.title),
-        node("small", event.location || "会場はイベントの案内をご確認ください"),
-      );
+      else if (event.category) content.append(node("span", event.category, "event-category"));
+      content.append(node("span", eventDateLabel(event), "event-date"), node("strong", event.special ? "クリスマス🤶＆大忘年会" : titleParts.title), node("small", event.location || "会場は案内をご確認ください", "event-location"));
+      if (!event.special && titleParts.qualifiers.length) content.insertBefore(
+        node("span", titleParts.qualifiers.map(text => "【" + text + "】").join(""), "event-qualifiers"), content.querySelector("small"));
       if (event.special) {
         content.querySelector(".event-date").hidden = true;
         content.insertBefore(node("span", "欲張りparty🎉", "special-event-subtitle"), content.querySelector("small"));
         content.querySelector("small").textContent = "12月19日(土) · 19:30〜";
-        content.append(node("small", "会場は別途ご案内"));
+        content.append(node("small", "会場は別途ご案内", "event-location"));
       }
       radio.addEventListener("change", () => {
+        initialSelection = false;
         selectedId = event.id;
         selectedSnapshot = signature(event);
         $("manual-toggle").checked = false;
         toggleManual();
         errors({});
+        updateSelection();
       });
-      label.append(radio, content);
+      label.append(calendar, content, radio);
       fragment.append(label);
     }
     $("event-list").replaceChildren(fragment);
+    const regular = visible.filter(e => !e.special).length;
+    $("filter-status").textContent = "通常" + regular + "件" + (visible.some(e => e.special) ? " · 特別枠は全月に表示" : "");
+    updateSelection();
   }
   function toggleManual() {
     const manual = $("manual-toggle").checked;
@@ -190,6 +264,7 @@
       for (const input of $("event-list").querySelectorAll("input"))
         input.checked = false;
     }
+    updateSelection();
   }
   async function fetchFeed(url) {
     if (
@@ -222,11 +297,20 @@
       clearTimeout(timer);
     }
   }
-  async function refresh() {
+  function refresh() {
+    if (busy || sent) return pendingRefresh;
+    pendingRefresh = refreshFeed();
+    return pendingRefresh;
+  }
+  async function refreshFeed() {
     if (busy || sent) return;
     busy = true;
     $("refresh-events").disabled = true;
     $("feed-status").textContent = "イベントを読み込んでいます。";
+    $("feed-status").dataset.state = "loading";
+    $("event-loading").hidden = events.length > 0;
+    if (events.length && events.every(e => e.special)) $("filter-status").textContent = "特別枠は選択できます。通常イベントを読み込んでいます。";
+    $("public-events").setAttribute("aria-busy", "true");
     try {
       let feed;
       try {
@@ -241,6 +325,7 @@
             "https://unity-analytics.vercel.app/api/public/events",
         );
       }
+      if (sent) return;
       events = core.withSpecialEvents(feed.events);
       $("feed-label").textContent =
         feed.scope === "monthly"
@@ -269,19 +354,25 @@
             "指定されたイベントは選択できません。一覧から選ぶか自由入力をご利用ください。";
       }
       initialSelection = false;
+      renderMonthFilters();
       renderEvents();
+      $("feed-status").dataset.state = "ready";
       $("feed-status").textContent =
         note ||
         (events.length
-          ? "参加するイベントを選んでください。"
+          ? ""
           : "現在、選択できる公開イベントはありません。案内を受けたイベントは自由入力できます。");
     } catch (error) {
+      if (sent) return;
       events = core.withSpecialEvents([]);
       if (!events.some(e => e.id === selectedId)) {
         selectedId = "";
         selectedSnapshot = "";
       }
+      renderMonthFilters();
       renderEvents();
+      $("feed-status").dataset.state = "error";
+      $("filter-status").textContent = events.length ? "特別イベントのみ表示しています" : "";
       $("feed-status").textContent =
         (error.name === "AbortError"
           ? "イベントの読み込みがタイムアウトしました。"
@@ -289,13 +380,16 @@
             ? "イベント一覧を取得できませんでした。"
             : "イベントの応答を確認できませんでした。") +
         " 案内を受けたイベントは自由入力できます。";
-      if (current !== "event-step") show("event-step");
+      if (!$("manual-toggle").checked && !selected() && current !== "event-step") show("event-step");
     } finally {
       busy = false;
-      $("refresh-events").disabled = false;
+      $("event-loading").hidden = true;
+      $("public-events").setAttribute("aria-busy", "false");
+      $("refresh-events").disabled = sent;
     }
   }
   $("manual-toggle").addEventListener("change", () => {
+    initialSelection = false;
     toggleManual();
     errors({});
   });
@@ -303,12 +397,13 @@
   $("to-details").addEventListener("click", () => {
     if (!ready || !validate(false)) return;
     const d = data();
-    $("selected-event").textContent =
-      d.mode === "manual"
-        ? d.eventName + " · " + d.date
-        : d.event.title +
-          " · " +
-          eventDateLabel(d.event);
+    const eventCard = $("selected-event");
+    eventCard.replaceChildren(
+      node("span", "選択したイベント", "selection-label"),
+      node("strong", d.mode === "manual" ? d.eventName : d.event.title),
+      node("span", d.mode === "manual" ? d.date : eventDateLabel(d.event), "selected-date"),
+    );
+    if (d.mode !== "manual" && d.event.location) eventCard.append(node("small", d.event.location));
     show("details");
   });
   $("edit-event").addEventListener("click", () => show("event-step"));
@@ -318,6 +413,7 @@
       const first = input.value === "first";
       $("first-line-guide").hidden = !first;
       $("error-experience").textContent = "";
+      form.querySelector(".experience-field").setAttribute("aria-invalid", "false");
       updateLineGuide();
     }),
   );
@@ -333,7 +429,7 @@
     $("review-line-guide").textContent = first
       ? `申込後は公式LINEを追加し、「${message}」とメッセージをお送りください。`
       : "送信後は従来どおり、公式LINEにて「参加希望」とメッセージをお願いします。";
-    if(claimInfo)$("review-line-guide").textContent="送信後、案内のボタンから公式LINEを開き、コード付きメッセージをそのまま送信してください。LINEを開くだけでは完了しません。";
+    if(claimInfo)$("review-line-guide").textContent="送信後、完了画面から公式LINEを開き、入力された専用メッセージをそのまま送信してください。LINEを開くだけでは完了しません。";
     $("result-line-guide").textContent = first
       ? `公式LINEの追加と「${message}」の送信をお願いします。`
       : "公式LINEで「参加希望」とお送りください。";
@@ -344,16 +440,23 @@
   }
   $("review-button").addEventListener("click", () => {
     if (!ready || !validate(true)) return;
+    updateLineGuide();
     summary($("review-summary"));
     show("review");
   });
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (sent || !ready || current !== "review") return;
-    if (!validate(true)) {
-      show("details");
-      return;
+    if (sent || preparing || !ready || current !== "review") return;
+    // Only remote selections depend on the in-flight public listing.
+    if (busy && data().mode === "published" && !selected()?.special) {
+      preparing = true;
+      $("sending-status").textContent = "イベントの最新情報を確認しています。";
+      await pendingRefresh;
+      preparing = false;
+      $("sending-status").textContent = "";
+      if (sent || current !== "review") return;
     }
+    if (!validate(true)) return;
     let body, submission;
     try {
       submission = data();
@@ -375,21 +478,25 @@
       if (tracking) body.set(trackingEntry, tracking.value);
     }
     sent = true;
-    $("send-button").disabled = true;
+    submittedExperience = submission.experience;
+    for (const control of form.querySelectorAll("input, button, select, textarea")) control.disabled = true;
+    $("sending-status").textContent = "送信処理中です。画面を閉じずにお待ちください。";
     await claimReady;
+    if (leftAfterSend) return;
     const publicEventId = config.entries?.eventId ? body.get(config.entries.eventId) : null;
     if (claimInfo && claimInfo.entry !== window.UnityGrowthConfig?.formEntry && (submission.mode === "manual" || (publicEventId && publicEventId.length <= 128))) {
       try {
         const claim = await window.UnityQrClaim.create(window.crypto);
+        if (leftAfterSend) return;
         body.set(claimInfo.entry, claim.hash);
         claimCode = claim.code;
       } catch { claimCode = null; }
     }
-    submittedExperience = data().experience;
+    if (leftAfterSend) return;
     form.dispatchEvent(new Event("unity:registration-send"));
     $("send-button").disabled = true;
     $("sending-status").textContent = "送信処理中です。";
-    summary($("result-summary"));
+    summary($("result-summary"), submission);
     const controller = new AbortController(),
       timer = setTimeout(() => controller.abort(), 15000);
     let transport = false;
@@ -406,6 +513,7 @@
     } finally {
       clearTimeout(timer);
     }
+    if (leftAfterSend) return;
     for (const panel of panels) $(panel).hidden = true;
     $("result").hidden = false;
     $("result-title").textContent = transport
@@ -426,11 +534,25 @@
     $("result-title").focus();
     const prompt=$("line-send-dialog");
     $("dialog-line-link").href=$("line-link").href;
-    $("line-send-description").textContent=claimCode ? "申込とLINEを紐づけて、あなたの参加QRを受け取ります。コードは入力済みなので、そのまま送信してください。" : "公式LINEで参加希望メッセージを送信してください。";
+    $("line-send-description").textContent=claimCode ? "LINEで申込確認と参加QRの受け取りへ進みます。" : "公式LINEで参加希望メッセージを送信してください。";
     $("line-send-step").textContent=claimCode ? "入力済みのメッセージを、そのまま送信する" : `「${contactMessage()}」と入力して送信する`;
     prompt.hidden=false;
     if(typeof prompt.showModal==='function')prompt.showModal();else prompt.setAttribute('open','');
-
+    prompt.scrollTop = 0;
+    $("line-send-title").focus({preventScroll: true});
+  });
+  $("line-send-dialog").addEventListener("keydown", (event) => {
+    if (event.key !== "Tab") return;
+    const first = $("dialog-line-link"), last = $("close-line-send"), active = document.activeElement;
+    if (event.shiftKey && (active === first || active === $("line-send-title"))) {
+      event.preventDefault(); last.focus();
+    } else if (!event.shiftKey && active === last) {
+      event.preventDefault(); first.focus();
+    }
+  });
+  $("line-send-dialog").addEventListener("close", () => {
+    $("line-send-dialog").hidden = true;
+    if (!$("result").hidden) $("line-link").focus();
   });
   $("close-line-send").addEventListener("click",()=>{ const prompt=$("line-send-dialog"); if(typeof prompt.close==='function')prompt.close();else prompt.removeAttribute('open'); prompt.hidden=true; $("line-link").focus(); });
   $("copy-line").addEventListener("click", async () => {
@@ -454,20 +576,27 @@
     $("review-button").disabled = true;
     $("send-button").disabled = true;
   }
+  const localRequested = events.find(e => e.id === requestedId || e.aliases.includes(requestedId));
+  if (localRequested) {
+    selectedId = localRequested.id;
+    selectedSnapshot = signature(localRequested);
+    initialSelection = false;
+  }
+  renderMonthFilters();
+  renderEvents();
   refresh();
   setInterval(() => {
-    if (
-      !document.hidden &&
-      current === "event-step" &&
-      !$("event-list").contains(document.activeElement)
-    )
-      refresh();
+    const focused = document.activeElement;
+    const interacting = focused && $("event-step").contains(focused) &&
+      focused.matches("input,button,select,textarea,a");
+    if (!document.hidden && current === "event-step" && !interacting) refresh();
   }, 300000);
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && current === "event-step") refresh();
   });
   // Form values remain memory-only and are removed from the back/forward cache.
   window.addEventListener("pagehide", () => {
+    if (sent) leftAfterSend = true;
     $("dialog-line-link").href=originalLineUrl;
     if($("line-send-dialog").open && typeof $("line-send-dialog").close==='function')$("line-send-dialog").close();
     $("line-send-dialog").removeAttribute('open');$("line-send-dialog").hidden=true;
@@ -479,9 +608,14 @@
       $("copy-status").textContent = "";
     }
     form.reset();
+    $("selected-event").replaceChildren();
     $("review-summary").replaceChildren();
     $("result-summary").replaceChildren();
     if (sent) {
+      $("line-link").href = originalLineUrl;
+      $("line-link").textContent = "公式LINEへ問い合わせる ↗";
+      $("result-line-guide").textContent = "再申込せず、公式LINEへお問い合わせください。";
+      $("copy-line").hidden = true;
       for (const panel of panels) $(panel).hidden = true;
       $("result").hidden = false;
       $("result-title").textContent = "送信結果を確認できません";

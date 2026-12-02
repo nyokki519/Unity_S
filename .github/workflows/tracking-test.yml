@@ -8,7 +8,18 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      REGISTRATION_BROWSER: ${{ matrix.browser }}
+      REGISTRATION_SCREENSHOT_DIR: /tmp/unity-registration-ui/${{ matrix.browser }}/regression
+      DESIGN_SCREENSHOT_DIR: /tmp/unity-registration-ui/${{ matrix.browser }}/design
+      CONTACT_SCREENSHOT_DIR: /tmp/unity-registration-ui/${{ matrix.browser }}/contact
+      LIFECYCLE_SCREENSHOT_DIR: /tmp/unity-registration-ui/${{ matrix.browser }}/lifecycle
+      QUALITY_SCREENSHOT_DIR: /tmp/unity-registration-ui/${{ matrix.browser }}/quality
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,5 +30,17 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install playwright==1.58.0
-      - run: python -m playwright install --with-deps chromium
-      - run: python tools/check-registration-browser.py
+      - run: python -m playwright install --with-deps ${{ matrix.browser }}
+      - run: python tools/run-registration-check.py tools/check-registration-browser.py
+      - run: python tools/run-registration-check.py tools/check-registration-design.py
+      - run: python tools/run-registration-check.py tools/check-registration-contact.py
+      - run: python tools/run-registration-check.py tools/check-registration-edgecases.py
+      - run: python tools/run-registration-check.py tools/check-registration-quality.py
+      - run: python tools/run-registration-check.py tools/check-registration-lifecycle.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: registration-ui-${{ matrix.browser }}
+          path: /tmp/unity-registration-ui/${{ matrix.browser }}
+          retention-days: 7
+          if-no-files-found: ignore

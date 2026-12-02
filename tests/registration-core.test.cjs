@@ -210,3 +210,35 @@ test('January choices are accepted in a three-month feed with legacy two-month c
  assert.deepEqual(result.events.map(e=>e.id),['january']);
  assert.deepEqual(core.normalizeFeed({...feed,months:['2026-11','2026-12'],events:[jan]},date).events,[]);
 });
+
+test('event month choices are ordered, unique and exclude the pinned special card', () => {
+  const special=core.withSpecialEvents([],new Date('2026-12-02T00:00:00Z'))[0];
+  const december={...event,id:'dec',date:'2026-12-06',startsAt:'2026-12-06T13:00:00+09:00'};
+  const january={...event,id:'jan',date:'2027-01-03',startsAt:'2027-01-03T13:00:00+09:00'};
+  assert.deepEqual(core.eventMonths([special,january,december,{...december,id:'dec-two'}]),['2026-12','2027-01']);
+  assert.deepEqual(core.eventMonths([special]),[]);
+  assert.deepEqual(core.eventMonths([]),[]);
+});
+test('month filtering keeps the special event pinned without mutating or changing selection data', () => {
+  const special=core.withSpecialEvents([],new Date('2026-12-02T00:00:00Z'))[0];
+  const december={...event,id:'dec',date:'2026-12-06',startsAt:'2026-12-06T13:00:00+09:00'};
+  const january={...event,id:'jan',date:'2027-01-03',startsAt:'2027-01-03T13:00:00+09:00'};
+  const events=[special,december,january];
+  assert.deepEqual(core.filterEventsByMonth(events,'2027-01').map(e=>e.id),[special.id,'jan']);
+  assert.deepEqual(core.filterEventsByMonth(events,'2027-02').map(e=>e.id),[special.id]);
+  assert.deepEqual(core.filterEventsByMonth(events,'').map(e=>e.id),events.map(e=>e.id));
+  assert.equal(core.filterEventsByMonth(events,'2027-01')[1],january);
+  assert.equal(events.length,3);
+});
+
+test('title qualifiers remain visible data while the event identity stays unchanged', () => {
+ const source='【20代限定】【初参加・初心者🔰歓迎】 ボードゲームカフェ会';
+ assert.deepEqual(core.eventTitleParts(source),{title:'ボードゲームカフェ会',qualifiers:['20代限定','初参加・初心者🔰歓迎']});
+ assert.deepEqual(core.eventTitleParts('普通の交流会'),{title:'普通の交流会',qualifiers:[]});
+ assert.deepEqual(core.eventTitleParts('カフェ【読書会】'),{title:'カフェ【読書会】',qualifiers:[]});
+ assert.deepEqual(core.eventTitleParts('【イベント名のみ】'),{title:'【イベント名のみ】',qualifiers:[]});
+ assert.deepEqual(core.eventTitleParts(null),{title:'',qualifiers:[]});
+ const original={...event,title:source};
+ assert.equal(core.buildPayload({...input,event:original},config,now).get('entry.1'),source);
+ assert.equal(original.title,source);
+});

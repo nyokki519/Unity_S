@@ -35,6 +35,25 @@
   }
   const clean = (value, max) =>
     typeof value === "string" ? value.trim().slice(0, max) : "";
+  function eventTitleParts(value) {
+    const original = clean(value, 300), qualifiers = [];
+    let title = original, match;
+    while ((match = title.match(/^【([^【】]+)】\s*/u)) && match[1].trim()) {
+      qualifiers.push(match[1]);
+      title = title.slice(match[0].length);
+    }
+    return title.trim() ? {title: title.trim(), qualifiers} : {title: original, qualifiers: []};
+  }
+  function eventMonths(events) {
+    return [...new Set(events.filter(e => !e.special && validDate(e.date))
+      .map(e => e.date.slice(0, 7)))].sort();
+  }
+  function filterEventsByMonth(events, month) {
+    return [
+      ...events.filter(e => e.special),
+      ...events.filter(e => !e.special && (!month || e.date?.startsWith(month + "-"))),
+    ];
+  }
   const specialEvent = {
     id: "unity-special-2026-12-19",
     title: "クリスマス🤶＆大忘年会 欲張りparty🎉",
@@ -225,6 +244,9 @@
     return experience === "first" ? "初参加/参加希望" : "参加希望";
   }
   return {
+    eventTitleParts,
+    eventMonths,
+    filterEventsByMonth,
     withSpecialEvents,
     lineMessage,
     japanDate,
