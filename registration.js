@@ -28,7 +28,11 @@
         const info = await response.json();
         if (helper.validate(info, config.entries) && info.entry !== window.UnityGrowthConfig?.formEntry) claimInfo = info;
       }
-    } catch {} finally { clearTimeout(timer); }
+    } catch {} finally {
+      clearTimeout(timer);
+      updateLineGuide();
+      if (current === "review" && !sent) summary($("review-summary"));
+    }
   }
   const requestedId = new URL(location.href).searchParams.get("event_id");
   let initialSelection = true;
@@ -74,11 +78,13 @@
       if (input)
         input.setAttribute("aria-invalid", values[key] ? "true" : "false");
     }
+    $("public-events").setAttribute("aria-invalid", values.event ? "true" : "false");
+    form.querySelector(".experience-field").setAttribute("aria-invalid", values.experience ? "true" : "false");
     const first = Object.keys(values)[0];
     if (first) {
       const target =
         first === "event"
-          ? $("manual-toggle")
+          ? $("event-list").querySelector("input") || $("manual-toggle")
           : first === "experience"
             ? $("experience-first")
             : $(first);
@@ -108,9 +114,8 @@
           : "review-title";
     $(heading).focus();
   }
-  function summary(target) {
-    const d = data(),
-      manual = d.mode === "manual";
+  function summary(target, d = data()) {
+    const manual = d.mode === "manual";
     const event = d.event;
     const rows = [
       ["イベント", manual ? d.eventName : event?.title],
@@ -130,7 +135,7 @@
       ],
       ["お名前", d.name],
       ["参加経験", d.experience === "first" ? "初めて" : "参加したことがある"],
-      ["LINEで送る文", core.lineMessage(d.experience)],
+      ["LINEの案内", claimInfo ? "完了画面から専用メッセージを送信" : `「${core.lineMessage(d.experience)}」を送信`],
     ];
     target.replaceChildren();
     for (const [title, value] of rows) {
@@ -141,6 +146,8 @@
   }
   function updateSelection() {
     const choice = selected(), manual = $("manual-toggle").checked;
+    $("public-events").setAttribute("aria-required", String(!manual));
+    for (const input of $("event-list").querySelectorAll("input")) input.required = !manual;
     $("selected-choice").hidden = !choice || manual;
     $("selection-status").textContent = choice ? eventDateLabel(choice) + " / " + choice.title : "";
     $("selection-hint").hidden = Boolean(choice) && !manual;
@@ -286,6 +293,7 @@
             "https://unity-analytics.vercel.app/api/public/events",
         );
       }
+      if (sent) return;
       events = core.withSpecialEvents(feed.events);
       $("feed-label").textContent =
         feed.scope === "monthly"
@@ -323,6 +331,7 @@
           ? ""
           : "現在、選択できる公開イベントはありません。案内を受けたイベントは自由入力できます。");
     } catch (error) {
+      if (sent) return;
       events = core.withSpecialEvents([]);
       if (!events.some(e => e.id === selectedId)) {
         selectedId = "";
@@ -344,7 +353,7 @@
       busy = false;
       $("event-loading").hidden = true;
       $("public-events").setAttribute("aria-busy", "false");
-      $("refresh-events").disabled = false;
+      $("refresh-events").disabled = sent;
     }
   }
   $("manual-toggle").addEventListener("change", () => {
@@ -355,12 +364,13 @@
   $("to-details").addEventListener("click", () => {
     if (!ready || !validate(false)) return;
     const d = data();
-    $("selected-event").textContent =
-      d.mode === "manual"
-        ? d.eventName + " · " + d.date
-        : d.event.title +
-          " · " +
-          eventDateLabel(d.event);
+    const eventCard = $("selected-event");
+    eventCard.replaceChildren(
+      node("span", "選択したイベント", "selection-label"),
+      node("strong", d.mode === "manual" ? d.eventName : d.event.title),
+      node("span", d.mode === "manual" ? d.date : eventDateLabel(d.event), "selected-date"),
+    );
+    if (d.mode !== "manual" && d.event.location) eventCard.append(node("small", d.event.location));
     show("details");
   });
   $("edit-event").addEventListener("click", () => show("event-step"));
@@ -370,6 +380,7 @@
       const first = input.value === "first";
       $("first-line-guide").hidden = !first;
       $("error-experience").textContent = "";
+      form.querySelector(".experience-field").setAttribute("aria-invalid", "false");
       updateLineGuide();
     }),
   );
@@ -385,7 +396,7 @@
     $("review-line-guide").textContent = first
       ? `申込後は公式LINEを追加し、「${message}」とメッセージをお送りください。`
       : "送信後は従来どおり、公式LINEにて「参加希望」とメッセージをお願いします。";
-    if(claimInfo)$("review-line-guide").textContent="送信後、案内のボタンから公式LINEを開き、コード付きメッセージをそのまま送信してください。LINEを開くだけでは完了しません。";
+    if(claimInfo)$("review-line-guide").textContent="送信後、完了画面から公式LINEを開き、入力された専用メッセージをそのまま送信してください。LINEを開くだけでは完了しません。";
     $("result-line-guide").textContent = first
       ? `公式LINEの追加と「${message}」の送信をお願いします。`
       : "公式LINEで「参加希望」とお送りください。";
@@ -396,6 +407,7 @@
   }
   $("review-button").addEventListener("click", () => {
     if (!ready || !validate(true)) return;
+    updateLineGuide();
     summary($("review-summary"));
     show("review");
   });
@@ -427,7 +439,9 @@
       if (tracking) body.set(trackingEntry, tracking.value);
     }
     sent = true;
-    $("send-button").disabled = true;
+    submittedExperience = submission.experience;
+    for (const control of form.querySelectorAll("input, button, select, textarea")) control.disabled = true;
+    $("sending-status").textContent = "送信処理中です。画面を閉じずにお待ちください。";
     await claimReady;
     const publicEventId = config.entries?.eventId ? body.get(config.entries.eventId) : null;
     if (claimInfo && claimInfo.entry !== window.UnityGrowthConfig?.formEntry && (submission.mode === "manual" || (publicEventId && publicEventId.length <= 128))) {
@@ -437,11 +451,10 @@
         claimCode = claim.code;
       } catch { claimCode = null; }
     }
-    submittedExperience = data().experience;
     form.dispatchEvent(new Event("unity:registration-send"));
     $("send-button").disabled = true;
     $("sending-status").textContent = "送信処理中です。";
-    summary($("result-summary"));
+    summary($("result-summary"), submission);
     const controller = new AbortController(),
       timer = setTimeout(() => controller.abort(), 15000);
     let transport = false;
@@ -478,7 +491,7 @@
     $("result-title").focus();
     const prompt=$("line-send-dialog");
     $("dialog-line-link").href=$("line-link").href;
-    $("line-send-description").textContent=claimCode ? "申込とLINEを紐づけて、あなたの参加QRを受け取ります。コードは入力済みなので、そのまま送信してください。" : "公式LINEで参加希望メッセージを送信してください。";
+    $("line-send-description").textContent=claimCode ? "LINEで申込確認と参加QRの受け取りへ進みます。" : "公式LINEで参加希望メッセージを送信してください。";
     $("line-send-step").textContent=claimCode ? "入力済みのメッセージを、そのまま送信する" : `「${contactMessage()}」と入力して送信する`;
     prompt.hidden=false;
     if(typeof prompt.showModal==='function')prompt.showModal();else prompt.setAttribute('open','');

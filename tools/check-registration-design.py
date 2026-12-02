@@ -1,40 +1,11 @@
-"""Offline design/interaction regression. All HTTP requests intercepted; never sends real answers."""
+"""Offline design/interaction regression. All HTTP requests intercepted."""
 from pathlib import Path
-from urllib.parse import urlsplit, parse_qs
 from datetime import datetime, timezone
-import json, mimetypes, shutil, os
+import shutil,os
 from playwright.sync_api import sync_playwright
-ROOT=Path(__file__).resolve().parents[1]
+from registration_test_support import RegistrationHarness, ROOT, ORIGIN, EVENTS
 OUT=Path(os.environ.get('DESIGN_SCREENSHOT_DIR','/tmp/unity-design-check'));OUT.mkdir(parents=True,exist_ok=True)
-ORIGIN='https://nyokki519.github.io/Unity_S/'
-EVENTS=[
- {'id':'dec-one','title':'初参加歓迎のカフェ交流会','startsAt':'2026-12-06T05:00:00Z','endsAt':None,'location':'品川','category':'カフェ会','url':None},
- {'id':'dec-two','title':'週末のダーツ交流会','startsAt':'2026-12-13T05:00:00Z','endsAt':None,'location':None,'category':'ダーツ会','url':None},
- {'id':'jan-one','title':'新年の読書カフェ会','startsAt':'2027-01-03T02:00:00Z','endsAt':None,'location':'大崎','category':'カフェ会','url':None},
- {'id':'jan-two','title':'ボードゲームを楽しむ休日','startsAt':'2027-01-03T05:00:00Z','endsAt':None,'location':None,'category':'ボードゲーム会','url':None},
- {'id':'feb-one','title':'冬の交流カフェ会','startsAt':'2027-02-07T05:00:00Z','endsAt':None,'location':None,'category':'カフェ会','url':None},
-]
-state={'events':EVENTS.copy(),'failure':False,'claim':False,'send_failure':False}
-posts=[];growth=[]
-def route(r):
- u=urlsplit(r.request.url)
- if u.hostname=='nyokki519.github.io' and u.path.startswith('/Unity_S/'):
-  rel=u.path.removeprefix('/Unity_S/') or 'index.html';f=ROOT/rel
-  if f.is_file():r.fulfill(status=200,body=f.read_bytes(),content_type=mimetypes.guess_type(str(f))[0] or 'application/octet-stream');return
- if u.hostname=='unity-analytics.vercel.app':
-  headers={'Access-Control-Allow-Origin':'https://nyokki519.github.io'}
-  if u.path=='/api/public/growth':
-   if r.request.method=='POST':growth.append(json.loads(r.request.post_data))
-   r.fulfill(status=202,headers=headers,json={'ok':True});return
-  if state['failure']:r.fulfill(status=503,headers=headers,json={'error':'events_unavailable'});return
-  r.fulfill(status=200,headers=headers,json={'version':1,'timeZone':'Asia/Tokyo','months':['2026-12','2027-01','2027-02'],'events':state['events']});return
- if u.hostname=='unity-qr-free-79cc330c2434.kukki519.workers.dev':
-  r.fulfill(status=200,headers={'Access-Control-Allow-Origin':'https://nyokki519.github.io'},json={'version':1,'enabled':state['claim'],'entry':'entry.998877'});return
- if u.hostname=='docs.google.com':
-  if r.request.method=='POST':posts.append(parse_qs(r.request.post_data or '',keep_blank_values=True))
-  if state['send_failure']:r.abort('failed');return
-  r.fulfill(status=200,body='mock transport only');return
- r.abort()
+harness=RegistrationHarness();state=harness.state;posts=harness.posts;growth=harness.growth;route=harness.route
 with sync_playwright() as p:
  browser=p.chromium.launch(executable_path=shutil.which('chromium'),args=['--no-sandbox'])
  ctx=browser.new_context(viewport={'width':390,'height':844},reduced_motion='reduce');ctx.route('**/*',route)
