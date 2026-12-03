@@ -12,6 +12,9 @@
     activeMonth = "",
     selectedSnapshot = "",
     busy = false,
+    firstFeedLoad = true,
+    initialDetailsPending = false,
+    pageDeparted = false,
     lastFeedAt = 0,
     pendingRefresh = null,
     preparing = false,
@@ -58,6 +61,7 @@
   const signature = core.eventSignature;
   const registrationText = event => {
     const info = core.registrationInfo(event);
+    if (initialDetailsPending && event && !event.special) return "エリア：確認中 · LINE割：確認中";
     return "エリア：" + (info.area === "未確定" ? "別途ご案内" : info.area) + " · LINE割：" + info.price;
   };
   function node(tag, text, className) {
@@ -311,23 +315,109 @@
         error.status = response.status;
         throw error;
       }
-      return core.normalizeFeed(await response.json());
+      const feed = core.normalizeFeed(await response.json());
+      feed.receivedAt = Date.now();
+      return feed;
     } finally {
       clearTimeout(timer);
+    }
+  }
+  async function loadLegacyFeed() {
+    try { return await fetchFeed(config.feedUrl || "https://unity-analytics.vercel.app/api/public/registration-events"); }
+    catch (error) {
+      if (error.status !== 404) throw error;
+      return await fetchFeed(config.monthlyFeedUrl || "https://unity-analytics.vercel.app/api/public/events");
     }
   }
   async function loadFeed() {
     if (config.catalogUrl) {
       try { return await fetchFeed(config.catalogUrl, true); } catch {}
     }
-    let legacy;
-    try { legacy = await fetchFeed(config.feedUrl || "https://unity-analytics.vercel.app/api/public/registration-events"); }
-    catch (error) {
-      if (error.status !== 404) throw error;
-      legacy = await fetchFeed(config.monthlyFeedUrl || "https://unity-analytics.vercel.app/api/public/events");
-    }
+    const legacy = await loadLegacyFeed();
     legacy.detailsUnavailable = Boolean(config.catalogUrl);
     return legacy;
+  }
+  async function loadInitialFeed() {
+    if (!config.catalogUrl) return loadLegacyFeed();
+    // Handle both promises immediately; the losing request may fail after return.
+    const settle = (promise, kind) => promise.then(feed => ({kind, feed}), error => ({kind, error}));
+    const catalog = settle(fetchFeed(config.catalogUrl, true), "catalog");
+    const basic = settle(loadLegacyFeed(), "basic");
+    const first = await Promise.race([catalog, basic]);
+    if (first.kind === "catalog" && first.feed) return first.feed;
+    if (first.kind === "basic" && first.feed) applyFeed(first.feed, true);
+    const verified = first.kind === "catalog" ? first : await catalog;
+    if (verified.feed) return verified.feed;
+    const fallback = first.kind === "basic" ? first : await basic;
+    if (!fallback.feed) throw fallback.error;
+    fallback.feed.detailsUnavailable = true;
+    return fallback.feed;
+  }
+  function canEnrich(previous, next) {
+    if (!previous || !next || previous.title !== next.title || previous.startsAt !== next.startsAt) return false;
+    if (previous.endsAt && previous.endsAt !== next.endsAt) return false;
+    if (previous.location && previous.location !== next.location) return false;
+    const before = previous.registrationDetails, after = next.registrationDetails;
+    if (before?.station && before.station !== after?.station) return false;
+    if (before?.prices && JSON.stringify(before.prices) !== JSON.stringify(after?.prices)) return false;
+    return true;
+  }
+  function renderSelectedEvent() {
+    const d = data(), eventCard = $("selected-event");
+    eventCard.replaceChildren(
+      node("span", "選択したイベント", "selection-label"),
+      node("strong", d.mode === "manual" ? d.eventName : d.event.title),
+      node("span", d.mode === "manual" ? d.date : eventDateLabel(d.event), "selected-date"),
+    );
+    eventCard.append(registrationCopy(d.mode === "manual" ? null : d.event));
+  }
+  function applyFeed(feed, provisional = false) {
+    if (sent || pageDeparted) return;
+    const previous = selected(), wasProvisional = initialDetailsPending, oldPanel = current;
+    const focused = document.activeElement;
+    const focusMonth = focused?.closest("#month-filters") ? focused.dataset.month : undefined;
+    const focusEvent = focused?.name === "event-choice" ? focused.value : null;
+    initialDetailsPending = provisional;
+    if (!provisional) lastFeedAt = feed.receivedAt;
+    events = core.withSpecialEvents(feed.events);
+    $("feed-label").textContent = feed.scope === "monthly" ? "今月の公開イベント"
+      : feed.months.length === 3 ? "今月・翌月・翌々月の公開イベント" : "今月・翌月の公開イベント";
+    let note = "", changed = false;
+    if (selectedId) {
+      const candidate = selected() || events.find(e => e.aliases.includes(selectedId));
+      const enrich = wasProvisional && !provisional && current !== "review" && canEnrich(previous, candidate);
+      if (candidate && (signature(candidate) === selectedSnapshot || enrich)) {
+        selectedId = candidate.id;
+        selectedSnapshot = signature(candidate);
+      } else {
+        selectedId = ""; selectedSnapshot = ""; changed = true;
+        note = "選択したイベントの掲載内容が変更されました。もう一度選んでください。";
+        if (current !== "event-step") show("event-step");
+      }
+    }
+    if (initialSelection && requestedId && !$("manual-toggle").checked) {
+      const candidate = events.find(e => e.id === requestedId || e.aliases.includes(requestedId));
+      if (candidate) {
+        selectedId = candidate.id; selectedSnapshot = signature(candidate); initialSelection = false;
+      } else if (!provisional) note = "指定されたイベントは選択できません。一覧から選ぶか自由入力をご利用ください。";
+    }
+    if (!provisional) initialSelection = false;
+    renderMonthFilters(); renderEvents();
+    $("event-loading").hidden = true;
+    if (current === "details" && !$("manual-toggle").checked && selected()) renderSelectedEvent();
+    $("feed-status").dataset.state = provisional ? "preview" : "ready";
+    $("feed-status").textContent = note || (provisional ? "イベント一覧を表示しました。エリア・LINE割を確認しています。" : "") ||
+      (feed.partial ? "一部のイベント情報を確認できません。未確定の内容は公式LINEでご確認ください。" : "") ||
+      (feed.detailsUnavailable ? "エリア・LINE割の金額を確認できませんでした。未確定の内容は公式LINEでご確認ください。" : "") ||
+      (events.length ? "" : "現在、選択できる公開イベントはありません。案内を受けたイベントは自由入力できます。");
+    if (oldPanel === "event-step" && current === oldPanel && !changed && (focusMonth !== undefined || focusEvent)) {
+      const targetEvent = events.find(e => e.id === focusEvent || e.aliases.includes(focusEvent));
+      const target = focusMonth !== undefined
+        ? [...$("month-filters").querySelectorAll("button")].find(b => b.dataset.month === focusMonth)
+        : targetEvent && document.getElementById("event-" + targetEvent.id);
+      if (target?.getClientRects().length) target.focus({preventScroll: true});
+      else $("event-title").focus({preventScroll: true});
+    }
   }
   function refresh() {
     if (busy || sent) return pendingRefresh;
@@ -344,49 +434,13 @@
     if (events.length && events.every(e => e.special)) $("filter-status").textContent = "特別枠は選択できます。通常イベントを読み込んでいます。";
     $("public-events").setAttribute("aria-busy", "true");
     try {
-      const feed = await loadFeed();
-      if (sent) return;
-      lastFeedAt = Date.now();
-      events = core.withSpecialEvents(feed.events);
-      $("feed-label").textContent =
-        feed.scope === "monthly"
-          ? "今月の公開イベント"
-          : feed.months.length === 3 ? "今月・翌月・翌々月の公開イベント" : "今月・翌月の公開イベント";
-      let note = "";
-      if (selectedId) {
-        const candidate = selected();
-        if (!candidate || signature(candidate) !== selectedSnapshot) {
-          selectedId = "";
-          selectedSnapshot = "";
-          note =
-            "選択したイベントの掲載内容が変更されました。もう一度選んでください。";
-          if (current !== "event-step") show("event-step");
-        }
-      }
-      if (initialSelection && requestedId && !$("manual-toggle").checked) {
-        const candidate = events.find(
-          (e) => e.id === requestedId || e.aliases.includes(requestedId),
-        );
-        if (candidate) {
-          selectedId = candidate.id;
-          selectedSnapshot = signature(candidate);
-        } else
-          note =
-            "指定されたイベントは選択できません。一覧から選ぶか自由入力をご利用ください。";
-      }
-      initialSelection = false;
-      renderMonthFilters();
-      renderEvents();
-      $("feed-status").dataset.state = "ready";
-      $("feed-status").textContent =
-        note ||
-        (feed.partial ? "一部のイベント情報を確認できません。未確定の内容は公式LINEでご確認ください。" : "") ||
-        (feed.detailsUnavailable ? "エリア・LINE割の金額を確認できませんでした。未確定の内容は公式LINEでご確認ください。" : "") ||
-        (events.length
-          ? ""
-          : "現在、選択できる公開イベントはありません。案内を受けたイベントは自由入力できます。");
+      const initial = firstFeedLoad;
+      firstFeedLoad = false;
+      const feed = await (initial ? loadInitialFeed() : loadFeed());
+      applyFeed(feed);
     } catch (error) {
-      if (sent) return;
+      if (sent || pageDeparted) return;
+      initialDetailsPending = false;
       events = core.withSpecialEvents([]);
       if (!events.some(e => e.id === selectedId)) {
         selectedId = "";
@@ -419,14 +473,7 @@
   $("refresh-events").addEventListener("click", refresh);
   $("to-details").addEventListener("click", () => {
     if (!ready || !validate(false)) return;
-    const d = data();
-    const eventCard = $("selected-event");
-    eventCard.replaceChildren(
-      node("span", "選択したイベント", "selection-label"),
-      node("strong", d.mode === "manual" ? d.eventName : d.event.title),
-      node("span", d.mode === "manual" ? d.date : eventDateLabel(d.event), "selected-date"),
-    );
-    eventCard.append(registrationCopy(d.mode === "manual" ? null : d.event));
+    renderSelectedEvent();
     show("details");
   });
   $("edit-event").addEventListener("click", () => show("event-step"));
@@ -482,7 +529,7 @@
         $("sending-status").textContent = "";
       }
     }
-    return !sent && current === panel && validate(true);
+    return !pageDeparted && !sent && current === panel && validate(true);
   }
   $("review-button").addEventListener("click", async () => {
     if (sent || preparing || !ready || !validate(true)) return;
@@ -634,6 +681,7 @@
   });
   // Form values remain memory-only and are removed from the back/forward cache.
   window.addEventListener("pagehide", () => {
+    pageDeparted = true;
     if (sent) leftAfterSend = true;
     $("dialog-line-link").href=originalLineUrl;
     if($("line-send-dialog").open && typeof $("line-send-dialog").close==='function')$("line-send-dialog").close();

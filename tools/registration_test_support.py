@@ -23,14 +23,25 @@ def launch_browser(playwright):
 
 class RegistrationHarness:
  def __init__(self):
-  self.state={'events':[dict(e) for e in EVENTS],'failure':False,'claim':False,'claim_pending':False,'feed_pending':False,'send_pending':False,'send_failure':False,'catalog_failure':None}
-  self.posts=[];self.growth=[];self.feed_paths=[];self.pending_claims=[];self.pending_feeds=[];self.pending_sends=[]
+  self.state={'events':[dict(e) for e in EVENTS],'failure':False,'claim':False,'claim_pending':False,'feed_pending':False,'send_pending':False,'send_failure':False,'catalog_failure':None,'catalog_pending':False,'legacy_pending':False,'catalog_events':None,'legacy_failure':None}
+  self.posts=[];self.growth=[];self.feed_paths=[];self.pending_claims=[];self.pending_feeds=[];self.pending_catalogs=[];self.pending_legacy=[];self.pending_sends=[]
   self.headers={'Access-Control-Allow-Origin':'https://nyokki519.github.io','Access-Control-Allow-Headers':'Content-Type','Access-Control-Allow-Methods':'POST,GET,OPTIONS'}
  def claim_response(self,r):
   r.fulfill(status=200,headers=self.headers,json={'version':1,'enabled':self.state['claim'],'entry':'entry.998877'})
  def feed_response(self,r):
+  catalog=urlsplit(r.request.url).path=='/api/public/registration-catalog'
+  failure=self.state['catalog_failure'] if catalog else self.state['legacy_failure']
+  if failure:
+   r.fulfill(status=503 if failure=='http' else 200,headers=self.headers,json={'error':'feed_unavailable'});return
   if self.state['failure']:r.fulfill(status=503,headers=self.headers,json={'error':'events_unavailable'});return
-  r.fulfill(status=200,headers=self.headers,json={'version':1,'timeZone':'Asia/Tokyo','months':['2026-12','2027-01','2027-02'],'events':self.state['events']})
+  events=self.state['catalog_events'] if catalog and self.state['catalog_events'] is not None else self.state['events']
+  r.fulfill(status=200,headers=self.headers,json={'version':1,'timeZone':'Asia/Tokyo','months':['2026-12','2027-01','2027-02'],'events':events})
+ def release_catalogs(self):
+  for r in self.pending_catalogs:self.feed_response(r)
+  self.pending_catalogs.clear();self.state['catalog_pending']=False
+ def release_legacy(self):
+  for r in self.pending_legacy:self.feed_response(r)
+  self.pending_legacy.clear();self.state['legacy_pending']=False
  def release_claims(self):
   for r in self.pending_claims:self.claim_response(r)
   self.pending_claims.clear();self.state['claim_pending']=False
@@ -50,9 +61,9 @@ class RegistrationHarness:
     if r.request.method=='POST':self.growth.append(json.loads(r.request.post_data))
     r.fulfill(status=202,headers=self.headers,json={'ok':True});return
    self.feed_paths.append(u.path)
-   if u.path=='/api/public/registration-catalog' and self.state['catalog_failure']:
-    r.fulfill(status=503 if self.state['catalog_failure']=='http' else 200,headers=self.headers,json={'error':'catalog_unavailable'});return
    if self.state['feed_pending']:self.pending_feeds.append(r);return
+   if u.path=='/api/public/registration-catalog' and self.state['catalog_pending']:self.pending_catalogs.append(r);return
+   if u.path!='/api/public/registration-catalog' and self.state['legacy_pending']:self.pending_legacy.append(r);return
    self.feed_response(r);return
   if u.hostname=='unity-qr-free-79cc330c2434.kukki519.workers.dev':
    if self.state['claim_pending']:self.pending_claims.append(r);return
