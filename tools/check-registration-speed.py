@@ -89,7 +89,17 @@ def explicit_choice_wins_over_delayed_url_and_radio_focus_stays(browser):
  assert page.locator('#event-dec-one').is_checked() and not page.locator('#event-jan-one').is_checked()
  assert page.evaluate('document.activeElement.id')=='event-dec-one'
  assert not errors,errors;ctx.close()
-tests=[preview_is_usable_and_enrichment_keeps_input,review_waits_for_verification,changed_or_removed_events_require_reselection,fast_catalog_wins_over_late_basic,failed_verification_preserves_basic_input_with_unknown_price,focus_filter_and_hidden_selection_survive_enrichment,new_deep_link_waits_without_false_error,manual_send_ignores_late_catalog,departure_does_not_repopulate_cleared_summary,known_preview_terms_cannot_be_replaced_as_enrichment,basic_failure_still_uses_catalog_and_both_failures_stay_safe,explicit_choice_wins_over_delayed_url_and_radio_focus_stays]
+def fallback_freshness_uses_basic_receipt_time(browser):
+ h,ctx,page,errors=preview_page(browser);choose_and_type(page)
+ page.clock.fast_forward(20000);h.state['catalog_failure']='http';h.release_catalogs()
+ page.wait_for_function("document.querySelector('#public-events').getAttribute('aria-busy')==='false'")
+ page.clock.fast_forward(281000);h.state.update(catalog_failure=None,catalog_pending=True)
+ for e in h.state['catalog_events']:e['registrationDetails']['checkedAt']='2026-12-02T09:05:01Z'
+ page.locator('#review-button').click();page.wait_for_timeout(50)
+ assert page.locator('#details').is_visible() and page.locator('#review-button').is_disabled() and h.pending_catalogs,'failed verification incorrectly extended basic-list freshness'
+ h.release_catalogs();page.wait_for_function("document.querySelector('#public-events').getAttribute('aria-busy')==='false'")
+ assert not errors,errors;ctx.close()
+tests=[preview_is_usable_and_enrichment_keeps_input,review_waits_for_verification,changed_or_removed_events_require_reselection,fast_catalog_wins_over_late_basic,failed_verification_preserves_basic_input_with_unknown_price,focus_filter_and_hidden_selection_survive_enrichment,new_deep_link_waits_without_false_error,manual_send_ignores_late_catalog,departure_does_not_repopulate_cleared_summary,known_preview_terms_cannot_be_replaced_as_enrichment,basic_failure_still_uses_catalog_and_both_failures_stay_safe,explicit_choice_wins_over_delayed_url_and_radio_focus_stays,fallback_freshness_uses_basic_receipt_time]
 if os.environ.get('SPEED_CASE'):tests=[t for t in tests if t.__name__==os.environ['SPEED_CASE']]
 failures=[]
 with sync_playwright() as p:

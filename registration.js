@@ -315,7 +315,9 @@
         error.status = response.status;
         throw error;
       }
-      return core.normalizeFeed(await response.json());
+      const feed = core.normalizeFeed(await response.json());
+      feed.receivedAt = Date.now();
+      return feed;
     } finally {
       clearTimeout(timer);
     }
@@ -376,7 +378,7 @@
     const focusMonth = focused?.closest("#month-filters") ? focused.dataset.month : undefined;
     const focusEvent = focused?.name === "event-choice" ? focused.value : null;
     initialDetailsPending = provisional;
-    if (!provisional) lastFeedAt = Date.now();
+    if (!provisional) lastFeedAt = feed.receivedAt;
     events = core.withSpecialEvents(feed.events);
     $("feed-label").textContent = feed.scope === "monthly" ? "今月の公開イベント"
       : feed.months.length === 3 ? "今月・翌月・翌々月の公開イベント" : "今月・翌月の公開イベント";
