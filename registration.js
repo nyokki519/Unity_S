@@ -12,6 +12,7 @@
     activeMonth = "",
     selectedSnapshot = "",
     busy = false,
+    lastFeedAt = 0,
     pendingRefresh = null,
     preparing = false,
     sent = false,
@@ -52,8 +53,11 @@
     hourCycle: "h23",
   });
   const eventDateLabel = (e) => dateFormat.format(new Date(e.startsAt)) + " · " + timeFormat.format(new Date(e.startsAt));
-  const signature = (e) =>
-    JSON.stringify([e.id, e.title, e.startsAt, e.endsAt, e.location]);
+  const signature = core.eventSignature;
+  const registrationText = event => {
+    const info = core.registrationInfo(event);
+    return "場所：" + info.station + " · LINE早割：" + info.price;
+  };
   function node(tag, text, className) {
     const el = document.createElement(tag);
     if (text !== undefined) el.textContent = text;
@@ -144,12 +148,9 @@
             ? eventDateLabel(event)
             : null,
       ],
-      [
-        "会場",
-        manual
-          ? "案内をご確認ください"
-          : event?.location || "案内をご確認ください",
-      ],
+      ["場所", core.registrationInfo(manual ? null : event).station],
+      ["LINE早割", core.registrationInfo(manual ? null : event).price === "未確定"
+        ? "未確定（公式LINEでご確認ください）" : core.registrationInfo(event).price],
       ["お名前", d.name],
       ["参加経験", d.experience === "first" ? "初めて" : "参加したことがある"],
       ["LINEの案内", claimInfo ? "完了画面から専用メッセージを送信" : `「${core.lineMessage(d.experience)}」を送信`],
@@ -223,17 +224,17 @@
       calendar.append(node("span", Number(event.date.slice(5,7)) + "月"), node("strong", event.date.slice(8)));
       const content = node("span", undefined, "event-content");
       const titleParts = core.eventTitleParts(event.title);
-      if (!event.special) radio.setAttribute("aria-label", eventDateLabel(event) + " " + event.title + (event.location ? " " + event.location : ""));
+      if (!event.special) radio.setAttribute("aria-label", eventDateLabel(event) + " " + event.title + " " + registrationText(event));
       if (event.special) content.append(node("span", "12/19 Unity SPECIAL EVENT", "special-event-badge"));
       else if (event.category) content.append(node("span", event.category, "event-category"));
-      content.append(node("span", eventDateLabel(event), "event-date"), node("strong", event.special ? "クリスマス🤶＆大忘年会" : titleParts.title), node("small", event.location || "会場は案内をご確認ください", "event-location"));
+      content.append(node("span", eventDateLabel(event), "event-date"), node("strong", event.special ? "クリスマス🤶＆大忘年会" : titleParts.title), node("small", registrationText(event), "event-location event-registration-info"));
       if (!event.special && titleParts.qualifiers.length) content.insertBefore(
         node("span", titleParts.qualifiers.join(" · "), "event-qualifiers"), content.querySelector("small"));
       if (event.special) {
         content.querySelector(".event-date").hidden = true;
         content.insertBefore(node("span", "欲張りparty🎉", "special-event-subtitle"), content.querySelector("small"));
         content.querySelector("small").textContent = "12月19日(土) · 19:30〜";
-        content.append(node("small", "会場は別途ご案内", "event-location"));
+        content.append(node("small", registrationText(event), "event-location event-registration-info"));
       }
       if (!event.special) {
         const meta = node("span", undefined, "event-meta");
@@ -273,10 +274,10 @@
     }
     updateSelection();
   }
-  async function fetchFeed(url) {
+  async function fetchFeed(url, catalog = false) {
     if (
       typeof url !== "string" ||
-      !/^https:\/\/unity-analytics\.vercel\.app\/api\/public\/(?:registration-events|events)$/.test(
+      !/^https:\/\/unity-analytics\.vercel\.app\/api\/public\/(?:registration-catalog|registration-events|events)$/.test(
         url,
       )
     )
@@ -284,7 +285,7 @@
     const controller = new AbortController(),
       timer = setTimeout(
         () => controller.abort(),
-        Math.min(15000, Math.max(1000, config.timeoutMs || 8000)),
+        catalog ? Math.min(25000, Math.max(1000, config.catalogTimeoutMs || 22000)) : Math.min(15000, Math.max(1000, config.timeoutMs || 8000)),
       );
     try {
       const response = await fetch(url, {
@@ -304,6 +305,19 @@
       clearTimeout(timer);
     }
   }
+  async function loadFeed() {
+    if (config.catalogUrl) {
+      try { return await fetchFeed(config.catalogUrl, true); } catch {}
+    }
+    let legacy;
+    try { legacy = await fetchFeed(config.feedUrl || "https://unity-analytics.vercel.app/api/public/registration-events"); }
+    catch (error) {
+      if (error.status !== 404) throw error;
+      legacy = await fetchFeed(config.monthlyFeedUrl || "https://unity-analytics.vercel.app/api/public/events");
+    }
+    legacy.detailsUnavailable = Boolean(config.catalogUrl);
+    return legacy;
+  }
   function refresh() {
     if (busy || sent) return pendingRefresh;
     pendingRefresh = refreshFeed();
@@ -319,20 +333,9 @@
     if (events.length && events.every(e => e.special)) $("filter-status").textContent = "特別枠は選択できます。通常イベントを読み込んでいます。";
     $("public-events").setAttribute("aria-busy", "true");
     try {
-      let feed;
-      try {
-        feed = await fetchFeed(
-          config.feedUrl ||
-            "https://unity-analytics.vercel.app/api/public/registration-events",
-        );
-      } catch (error) {
-        if (error.status !== 404) throw error;
-        feed = await fetchFeed(
-          config.monthlyFeedUrl ||
-            "https://unity-analytics.vercel.app/api/public/events",
-        );
-      }
+      const feed = await loadFeed();
       if (sent) return;
+      lastFeedAt = Date.now();
       events = core.withSpecialEvents(feed.events);
       $("feed-label").textContent =
         feed.scope === "monthly"
@@ -366,6 +369,8 @@
       $("feed-status").dataset.state = "ready";
       $("feed-status").textContent =
         note ||
+        (feed.partial ? "一部のイベント情報を確認できません。未確定の内容は公式LINEでご確認ください。" : "") ||
+        (feed.detailsUnavailable ? "場所・早割会費を確認できませんでした。未確定の内容は公式LINEでご確認ください。" : "") ||
         (events.length
           ? ""
           : "現在、選択できる公開イベントはありません。案内を受けたイベントは自由入力できます。");
@@ -410,7 +415,7 @@
       node("strong", d.mode === "manual" ? d.eventName : d.event.title),
       node("span", d.mode === "manual" ? d.date : eventDateLabel(d.event), "selected-date"),
     );
-    if (d.mode !== "manual" && d.event.location) eventCard.append(node("small", d.event.location));
+    eventCard.append(node("small", registrationText(d.mode === "manual" ? null : d.event), "event-registration-info"));
     show("details");
   });
   $("edit-event").addEventListener("click", () => show("event-step"));
@@ -445,25 +450,29 @@
       : "公式LINEを開く ↗";
     $("copy-line").textContent = `「${message}」をコピー`;
   }
-  $("review-button").addEventListener("click", () => {
-    if (!ready || !validate(true)) return;
+  async function ensureCurrentSelection(panel) {
+    const d = data();
+    if (d.mode === "manual" || d.event?.special) return true;
+    const checkedAt = Date.parse(d.event?.registrationDetails?.checkedAt || "");
+    const stale = Date.now() - lastFeedAt >= 300000 || (Number.isFinite(checkedAt) && Date.now() - checkedAt >= 300000);
+    if (busy || stale) {
+      preparing = true;
+      $("sending-status").textContent = "イベントの最新情報を確認しています。";
+      try { await refresh(); } finally { preparing = false; $("sending-status").textContent = ""; }
+    }
+    return !sent && current === panel && validate(true);
+  }
+  $("review-button").addEventListener("click", async () => {
+    if (sent || preparing || !ready || !validate(true)) return;
+    if (!await ensureCurrentSelection("details") || current !== "details") return;
     updateLineGuide();
     summary($("review-summary"));
     show("review");
   });
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (sent || preparing || !ready || current !== "review") return;
-    // Only remote selections depend on the in-flight public listing.
-    if (busy && data().mode === "published" && !selected()?.special) {
-      preparing = true;
-      $("sending-status").textContent = "イベントの最新情報を確認しています。";
-      await pendingRefresh;
-      preparing = false;
-      $("sending-status").textContent = "";
-      if (sent || current !== "review") return;
-    }
-    if (!validate(true)) return;
+    if (sent || preparing || !ready || current !== "review" || !validate(true)) return;
+    if (!await ensureCurrentSelection("review") || sent || current !== "review") return;
     let body, submission;
     try {
       submission = data();

@@ -50,18 +50,20 @@ def immutable_send(browser):
  assert page.locator('#line-send-dialog').is_visible()
  page.screenshot(path=str(OUT/'03-send-line-dialog.png'),full_page=False)
  assert not errors,errors;ctx.close()
-def stale_refresh_during_send(browser):
+def pending_refresh_blocks_confirmation(browser):
  for outcome in ['removed','failure','unchanged']:
   h=RegistrationHarness();h.state['send_pending']=True
   ctx,page,errors=h.new_page(browser)
   h.state['feed_pending']=True;page.locator('#refresh-events').click();page.wait_for_timeout(50)
-  enter_review(page);page.locator('#send-button').click();page.wait_for_timeout(80)
+  enter_review(page);page.wait_for_timeout(80)
+  assert page.locator('#details').is_visible(),'confirmation used a listing that is still refreshing'
   assert h.pending_feeds
   assert not h.posts,'published submission did not wait for the active refresh'
   if outcome=='removed':h.state['events']=[]
   if outcome=='failure':h.state['failure']=True
   h.release_feeds();page.wait_for_timeout(100)
   if outcome=='unchanged':
+   page.locator('#review').wait_for();page.locator('#send-button').click();page.wait_for_timeout(80)
    assert h.pending_sends and len(h.posts)==1
    h.release_sends();page.locator('#result').wait_for()
   else:
@@ -72,7 +74,7 @@ def stale_refresh_during_send(browser):
 failures=[]
 with sync_playwright() as p:
  browser=launch_browser(p)
- for test in [validation_focus,delayed_qr_copy,immutable_send,stale_refresh_during_send]:
+ for test in [validation_focus,delayed_qr_copy,immutable_send,pending_refresh_blocks_confirmation]:
   try:test(browser);print('PASS',test.__name__)
   except AssertionError as e:failures.append((test.__name__,str(e)));print('FAIL',test.__name__,str(e))
  browser.close()
