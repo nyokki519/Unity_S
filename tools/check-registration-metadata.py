@@ -11,9 +11,10 @@ def enter_review(page):
 def visible_every_step(browser):
  for width in [320,390,1440]:
   h=RegistrationHarness();h.state['events'][0]['registrationDetails']=detail();ctx,page,errors=h.new_page(browser,width=width)
-  card=page.locator('label:has(#event-dec-one)');assert '品川駅' in card.inner_text() and '1,300円' in card.inner_text(),'event card omits station or base fee'
+  card=page.locator('label:has(#event-dec-one)');assert 'エリア：品川' in card.inner_text() and '品川駅' not in card.inner_text() and '1,300円' in card.inner_text(),'event card omits station or base fee'
   page.locator('#event-dec-one').check();page.locator('#to-details').click();assert '1,300円' in page.locator('#selected-event').inner_text()
-  page.locator('#name').fill('Synthetic metadata participant');page.locator('#experience-first').check();page.locator('#review-button').click();assert '品川駅' in page.locator('#review-summary').inner_text() and '1,300円' in page.locator('#review-summary').inner_text()
+  page.locator('#name').fill('Synthetic metadata participant');page.locator('#experience-first').check();page.locator('#review-button').click();assert 'エリア' in page.locator('#review-summary').inner_text() and '品川' in page.locator('#review-summary').inner_text() and '1,300円' in page.locator('#review-summary').inner_text()
+  assert 'LINE割' in page.locator('#review-summary').inner_text() and 'LINE早割' not in page.locator('body').inner_text()
   page.screenshot(path=str(OUT/f'review-{width}.png'),full_page=True)
   page.locator('#send-button').click();page.locator('#result').wait_for();assert '1,300円' in page.locator('#result-summary').inner_text()
   assert len(h.posts)==1 and all('1,300' not in str(value) for value in h.posts[0].values()),'display-only fee leaked into Google payload'
@@ -29,7 +30,7 @@ def legacy_fallback_and_unknown(browser):
   assert '/api/public/registration-events' in h.feed_paths,'catalog failure did not fall back to legacy'
   card=page.locator('label:has(#event-dec-one)');assert '未確定' in card.inner_text()
   special=page.locator('label:has(#event-unity-special-2026-12-19)');assert '未確定' in special.inner_text()
-  enter_review(page);assert 'LINE早割' in page.locator('#review-summary').inner_text() and '未確定' in page.locator('#review-summary').inner_text()
+  enter_review(page);assert 'LINE割' in page.locator('#review-summary').inner_text() and '未確定' in page.locator('#review-summary').inner_text()
   assert not errors,errors;ctx.close()
 def multi_age_and_manual(browser):
  h=RegistrationHarness();d=detail();d['prices']=[{'label':'20代 早割チケット','amount':3500},{'label':'30代 早割チケット','amount':4200}];h.state['events'][0]['registrationDetails']=d

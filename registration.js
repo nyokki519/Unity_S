@@ -30,12 +30,14 @@
       const response = await fetch(helper.endpoint, { mode: "cors", credentials: "omit", cache: "no-store", redirect: "error", signal: controller.signal });
       if (response.ok) {
         const info = await response.json();
-        if (helper.validate(info, config.entries) && info.entry !== window.UnityGrowthConfig?.formEntry) claimInfo = info;
+        if (!leftAfterSend && helper.validate(info, config.entries) && info.entry !== window.UnityGrowthConfig?.formEntry) claimInfo = info;
       }
     } catch {} finally {
       clearTimeout(timer);
-      updateLineGuide();
-      if (current === "review" && !sent) summary($("review-summary"));
+      if (!leftAfterSend) {
+        updateLineGuide();
+        if (current === "review" && !sent) summary($("review-summary"));
+      }
     }
   }
   const requestedId = new URL(location.href).searchParams.get("event_id");
@@ -56,7 +58,7 @@
   const signature = core.eventSignature;
   const registrationText = event => {
     const info = core.registrationInfo(event);
-    return "場所：" + info.station + " · LINE早割：" + info.price;
+    return "エリア：" + info.area + " · LINE割：" + info.price;
   };
   function node(tag, text, className) {
     const el = document.createElement(tag);
@@ -138,6 +140,7 @@
   function summary(target, d = data()) {
     const manual = d.mode === "manual";
     const event = d.event;
+    const withClaim = target.id === "result-summary" ? Boolean(claimCode) : Boolean(claimInfo);
     const rows = [
       ["イベント", manual ? d.eventName : event?.title],
       [
@@ -148,12 +151,12 @@
             ? eventDateLabel(event)
             : null,
       ],
-      ["場所", core.registrationInfo(manual ? null : event).station],
-      ["LINE早割", core.registrationInfo(manual ? null : event).price === "未確定"
+      ["エリア", core.registrationInfo(manual ? null : event).area],
+      ["LINE割", core.registrationInfo(manual ? null : event).price === "未確定"
         ? "未確定（公式LINEでご確認ください）" : core.registrationInfo(event).price],
       ["お名前", d.name],
       ["参加経験", d.experience === "first" ? "初めて" : "参加したことがある"],
-      ["LINEの案内", claimInfo ? "完了画面から専用メッセージを送信" : `「${core.lineMessage(d.experience)}」を送信`],
+      ["LINEの案内", withClaim ? "完了画面から専用メッセージを送信" : `「${core.lineMessage(d.experience)}」を送信`],
     ];
     target.replaceChildren();
     for (const [title, value] of rows) {
@@ -370,7 +373,7 @@
       $("feed-status").textContent =
         note ||
         (feed.partial ? "一部のイベント情報を確認できません。未確定の内容は公式LINEでご確認ください。" : "") ||
-        (feed.detailsUnavailable ? "場所・早割会費を確認できませんでした。未確定の内容は公式LINEでご確認ください。" : "") ||
+        (feed.detailsUnavailable ? "エリア・LINE割の金額を確認できませんでした。未確定の内容は公式LINEでご確認ください。" : "") ||
         (events.length
           ? ""
           : "現在、選択できる公開イベントはありません。案内を受けたイベントは自由入力できます。");

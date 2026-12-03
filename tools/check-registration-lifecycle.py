@@ -36,6 +36,8 @@ def leaving_during_claim_wait_does_not_restart(browser):
  h=RegistrationHarness();h.state.update(claim=True,claim_pending=True);ctx,page,errors=h.new_page(browser);review(page)
  page.locator('#send-button').click();leave(page);h.release_claims();page.wait_for_timeout(150)
  assert not h.posts,'QR completion started a new POST after the page privacy cleanup'
+ assert '問い合わせ' in page.locator('#line-link').inner_text(),'late config replaced inquiry-only recovery'
+ assert '再申込せず' in page.locator('#result-line-guide').inner_text()
  assert not page.locator('#line-send-dialog').is_visible()
  assert page.locator('#name').input_value()=='' and page.locator('#result-summary').inner_text()==''
  assert '確認できません' in page.locator('#result-title').inner_text()
@@ -82,7 +84,16 @@ def user_choice_wins_over_delayed_deep_link(browser):
  assert page.locator('#event-unity-special-2026-12-19').is_checked(),'late URL selection replaced an explicit user choice'
  assert not page.locator('#event-jan-one').is_checked()
  assert not errors,errors;ctx.close()
-tests=[slow_feed_shows_local_special,failed_refresh_preserves_special_input,failed_feed_preserves_manual_review,leaving_during_claim_wait_does_not_restart,leaving_during_claim_crypto_does_not_restart,leaving_during_post_keeps_unknown_recovery,completed_departure_clears_private_display,local_deep_link_does_not_wait_for_feed,user_choice_wins_over_delayed_deep_link]
+def failed_claim_creation_has_consistent_contact_copy(browser):
+ h=RegistrationHarness();h.state['claim']=True;ctx,page,errors=h.new_page(browser)
+ page.evaluate("() => {UnityQrClaim.create=async()=>{throw Error('synthetic crypto failure')};}")
+ review(page);page.locator('#send-button').click();page.locator('#result').wait_for()
+ assert '専用' not in page.locator('#result-summary').inner_text(),'result promises a dedicated message when no claim exists'
+ assert '初参加/参加希望' in page.locator('#result-summary').inner_text()
+ assert '初参加/参加希望' in page.locator('#line-send-step').inner_text()
+ assert len(h.posts)==1 and not errors
+ ctx.close()
+tests=[slow_feed_shows_local_special,failed_refresh_preserves_special_input,failed_feed_preserves_manual_review,leaving_during_claim_wait_does_not_restart,leaving_during_claim_crypto_does_not_restart,leaving_during_post_keeps_unknown_recovery,completed_departure_clears_private_display,local_deep_link_does_not_wait_for_feed,user_choice_wins_over_delayed_deep_link,failed_claim_creation_has_consistent_contact_copy]
 if os.environ.get('LIFECYCLE_CASE'):tests=[t for t in tests if t.__name__==os.environ['LIFECYCLE_CASE']]
 failures=[]
 with sync_playwright() as p:
