@@ -58,13 +58,19 @@
   const signature = core.eventSignature;
   const registrationText = event => {
     const info = core.registrationInfo(event);
-    return "エリア：" + info.area + " · LINE割：" + info.price;
+    return "エリア：" + (info.area === "未確定" ? "別途ご案内" : info.area) + " · LINE割：" + info.price;
   };
   function node(tag, text, className) {
     const el = document.createElement(tag);
     if (text !== undefined) el.textContent = text;
     if (className) el.className = className;
     return el;
+  }
+  const venueNotice = "会場の詳細は別途ご案内します";
+  function registrationCopy(event) {
+    const copy = node("small", undefined, "event-location event-registration-info");
+    copy.append(node("span", registrationText(event), "registration-terms"), node("span", venueNotice, "venue-note"));
+    return copy;
   }
   function selected() {
     return events.find((e) => e.id === selectedId) || null;
@@ -151,7 +157,7 @@
             ? eventDateLabel(event)
             : null,
       ],
-      ["エリア", core.registrationInfo(manual ? null : event).area],
+      ["エリア", core.registrationInfo(manual ? null : event).area === "未確定" ? "別途ご案内" : core.registrationInfo(event).area],
       ["LINE割", core.registrationInfo(manual ? null : event).price === "未確定"
         ? "未確定（公式LINEでご確認ください）" : core.registrationInfo(event).price],
       ["お名前", d.name],
@@ -161,7 +167,9 @@
     target.replaceChildren();
     for (const [title, value] of rows) {
       const row = node("div");
-      row.append(node("dt", title), node("dd", value || ""));
+      const description = node("dd", value || "");
+      if (title === "エリア") description.append(node("small", venueNotice, "venue-note"));
+      row.append(node("dt", title), description);
       target.append(row);
     }
   }
@@ -230,14 +238,14 @@
       if (!event.special) radio.setAttribute("aria-label", eventDateLabel(event) + " " + event.title + " " + registrationText(event));
       if (event.special) content.append(node("span", "12/19 Unity SPECIAL EVENT", "special-event-badge"));
       else if (event.category) content.append(node("span", event.category, "event-category"));
-      content.append(node("span", eventDateLabel(event), "event-date"), node("strong", event.special ? "クリスマス🤶＆大忘年会" : titleParts.title), node("small", registrationText(event), "event-location event-registration-info"));
+      content.append(node("span", eventDateLabel(event), "event-date"), node("strong", event.special ? "クリスマス🤶＆大忘年会" : titleParts.title), registrationCopy(event));
       if (!event.special && titleParts.qualifiers.length) content.insertBefore(
         node("span", titleParts.qualifiers.join(" · "), "event-qualifiers"), content.querySelector("small"));
       if (event.special) {
         content.querySelector(".event-date").hidden = true;
         content.insertBefore(node("span", "欲張りparty🎉", "special-event-subtitle"), content.querySelector("small"));
         content.querySelector("small").textContent = "12月19日(土) · 19:30〜";
-        content.append(node("small", registrationText(event), "event-location event-registration-info"));
+        content.append(registrationCopy(event));
       }
       if (!event.special) {
         const meta = node("span", undefined, "event-meta");
@@ -418,7 +426,7 @@
       node("strong", d.mode === "manual" ? d.eventName : d.event.title),
       node("span", d.mode === "manual" ? d.date : eventDateLabel(d.event), "selected-date"),
     );
-    eventCard.append(node("small", registrationText(d.mode === "manual" ? null : d.event), "event-registration-info"));
+    eventCard.append(registrationCopy(d.mode === "manual" ? null : d.event));
     show("details");
   });
   $("edit-event").addEventListener("click", () => show("event-step"));
@@ -460,8 +468,19 @@
     const stale = Date.now() - lastFeedAt >= 300000 || (Number.isFinite(checkedAt) && Date.now() - checkedAt >= 300000);
     if (busy || stale) {
       preparing = true;
+      const trigger = $(panel === "details" ? "review-button" : "send-button");
+      const label = trigger.textContent, wasDisabled = trigger.disabled;
+      trigger.disabled = true;
+      trigger.setAttribute("aria-busy", "true");
+      trigger.textContent = "最新情報を確認しています…";
       $("sending-status").textContent = "イベントの最新情報を確認しています。";
-      try { await refresh(); } finally { preparing = false; $("sending-status").textContent = ""; }
+      try { await refresh(); } finally {
+        preparing = false;
+        trigger.textContent = label;
+        trigger.disabled = sent || wasDisabled;
+        trigger.setAttribute("aria-busy", "false");
+        $("sending-status").textContent = "";
+      }
     }
     return !sent && current === panel && validate(true);
   }

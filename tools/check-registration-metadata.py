@@ -48,10 +48,32 @@ def stale_review_cannot_send_old_terms(browser):
   assert page.locator('#event-step').is_visible(),'changed/removed event was not returned to selection'
   assert page.locator('#name').input_value()=='Synthetic metadata participant'
   assert not errors,errors;ctx.close()
+def stale_details_shows_visible_refresh_feedback(browser):
+ h=RegistrationHarness();h.state['events'][0]['registrationDetails']=detail();ctx,page,errors=h.new_page(browser)
+ page.locator('#event-dec-one').check();page.locator('#to-details').click();page.locator('#name').fill('Synthetic refresh participant');page.locator('#experience-first').check()
+ page.clock.fast_forward(301000);h.state['feed_pending']=True;page.locator('#review-button').click();page.wait_for_timeout(50)
+ button=page.locator('#review-button');assert button.is_disabled() and '確認しています' in button.inner_text(),'latest-info check gives no visible waiting feedback'
+ h.state['events'][0]['registrationDetails']=detail(checked='2026-12-02T09:05:01Z');h.release_feeds();page.locator('#review').wait_for()
+ assert not button.is_disabled() and button.get_attribute('aria-busy')=='false'
+ assert not errors,errors;ctx.close()
+def manual_date_fits_mobile_and_venue_notice_is_below_area(browser):
+ for width in [280,320,360,390,430]:
+  h=RegistrationHarness();h.state['events'][0]['registrationDetails']=detail();ctx,page,errors=h.new_page(browser,width=width,context_options={'is_mobile':True,'has_touch':True,'locale':'ja-JP'})
+  card=page.locator('label:has(#event-dec-one)');notice=card.locator('.venue-note')
+  assert notice.count()==1 and notice.inner_text()=='会場の詳細は別途ご案内します','venue notice is missing'
+  assert notice.bounding_box()['y']>=card.locator('.registration-terms').bounding_box()['y']+card.locator('.registration-terms').bounding_box()['height']-1,'venue notice is not on a separate line'
+  assert 'エリア：未確定' not in page.locator('body').inner_text()
+  page.locator('#manual-toggle').check();page.locator('#eventName').fill('Synthetic manual mobile event');page.locator('#date').fill('2026-12-19')
+  date=page.locator('#date');date.scroll_into_view_if_needed();bounds=date.bounding_box();field=page.locator('#manual-fields .field').last.bounding_box()
+  assert bounds['x']>=field['x']-1 and bounds['x']+bounds['width']<=field['x']+field['width']+1,('date field escapes its container',width,bounds,field)
+  assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),('manual form overflows',width)
+  page.screenshot(path=str(OUT/f'manual-date-{width}.png'),full_page=False)
+  page.locator('#to-details').click();assert '別途ご案内' in page.locator('#selected-event').inner_text()
+  assert not errors,errors;ctx.close()
 failures=[]
 with sync_playwright() as p:
  browser=launch_browser(p)
- for test in [visible_every_step,changes_require_reselection,legacy_fallback_and_unknown,multi_age_and_manual,stale_review_cannot_send_old_terms]:
+ for test in [visible_every_step,changes_require_reselection,legacy_fallback_and_unknown,multi_age_and_manual,stale_review_cannot_send_old_terms,stale_details_shows_visible_refresh_feedback,manual_date_fits_mobile_and_venue_notice_is_below_area]:
   try:test(browser);print('PASS',test.__name__)
   except AssertionError as e:failures.append((test.__name__,str(e)));print('FAIL',test.__name__,str(e))
  browser.close()
