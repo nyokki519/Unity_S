@@ -63,8 +63,8 @@ class RegistrationHarness:
    if self.state['send_pending']:self.pending_sends.append(r);return
    r.fulfill(status=200,body='mock transport only');return
   r.abort()
- def new_page(self,browser,width=390,height=844,url=ORIGIN):
-  context=browser.new_context(viewport={'width':width,'height':height},reduced_motion='reduce');context.route('**/*',self.route)
+ def new_page(self,browser,width=390,height=844,url=ORIGIN,context_options=None):
+  context=browser.new_context(viewport={'width':width,'height':height},reduced_motion='reduce',**(context_options or {}));context.route('**/*',self.route)
   page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
   page.clock.install(time=datetime(2026,12,2,9,0,tzinfo=timezone.utc))
   page.goto(url);page.wait_for_timeout(100)

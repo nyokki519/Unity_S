@@ -69,7 +69,7 @@
   }
   function registrationInfo(event) {
     const details = event?.registrationDetails;
-    const station = details?.station ? details.station.replace(/駅$/, "") + "駅" : "未確定";
+    const area = details?.station ? details.station.replace(/駅$/, "") : "未確定";
     const yen = value => value.toLocaleString("ja-JP") + "円";
     const label = value => value.replace(/早割(?:チケット|[0-9０-９]+)?/g, "").replace(/[【】🌻🌼]/gu, "").replace(/\s+/g, " ").trim();
     const price = details?.prices ? details.prices.map(p => {
@@ -77,7 +77,7 @@
       const shown = details.prices.length > 1 ? qualifier || p.label : qualifier;
       return (shown ? shown + " " : "") + yen(p.amount);
     }).join(" ／ ") : "未確定";
-    return {station, price};
+    return {area, price};
   }
   function eventSignature(event) {
     return JSON.stringify([event.id,event.title,event.startsAt,event.endsAt,event.location,

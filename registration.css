@@ -248,3 +248,11 @@ footer a { display: inline-flex; align-items: center; min-height: 44px; }
 
 .event-registration-info { color: #425b47; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .event-option:not(.event-option-special) .event-registration-info { font-size: 12px; line-height: 1.7; margin-top: 5px; }
+
+/* Native mobile date controls must shrink to the form's available width. */
+#manual-fields .field { min-width: 0; max-width: 100%; }
+#date { min-width: 0; min-inline-size: 0; max-width: 100%; max-inline-size: 100%; -webkit-appearance: none; appearance: none; }
+#date::-webkit-date-and-time-value { min-width: 0; text-align: left; }
+#date::-webkit-datetime-edit { min-width: 0; padding: 0; }
+.registration-terms { display: block; }
+.venue-note { display: block; margin-top: 2px; font-size: 11px; font-weight: 400; line-height: 1.7; color: var(--muted); }
