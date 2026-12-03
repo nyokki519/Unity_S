@@ -242,3 +242,23 @@ test('title qualifiers remain visible data while the event identity stays unchan
  assert.equal(core.buildPayload({...input,event:original},config,now).get('entry.1'),source);
  assert.equal(original.title,source);
 });
+
+test('catalog details preserve verified base fees, aliases and identity rather than merging external events',()=>{
+ const details={station:'品川',prices:[{label:'早割1',amount:1300}],currency:'JPY',basis:'early_bird_base_fee',checkedAt:now.toISOString()};
+ const r=core.normalizeFeed({...feed,events:[{...event,aliases:['tunagate-93279-101'],registrationDetails:details},{...event,id:'other',aliases:['tunagate-93279-102'],registrationDetails:details}]},now);
+ assert.equal(r.events.length,2);assert.equal(r.events[0].registrationDetails.prices[0].amount,1300);assert.ok(r.events[0].aliases.includes('tunagate-93279-101'));
+ assert.deepEqual(core.registrationInfo(r.events[0]),{station:'品川駅',price:'1,300円'});
+ assert.equal(core.eventSignature(r.events[0]),core.eventSignature({...r.events[0],registrationDetails:{...details,checkedAt:new Date(now.getTime()+1000).toISOString()}}));
+ assert.notEqual(core.eventSignature(r.events[0]),core.eventSignature({...r.events[0],registrationDetails:{...details,prices:[{label:'早割1',amount:1500}]}}));
+});
+test('missing, invalid, stale and total-based fees become unknown without hiding the event',()=>{
+ const good={station:'品川',prices:[{label:'早割1',amount:1300}],currency:'JPY',basis:'early_bird_base_fee',checkedAt:now.toISOString()};
+ for(const registrationDetails of [null,{...good,basis:'total'},{...good,prices:[{label:'早割1',amount:-1}]},{...good,prices:[]},{...good,checkedAt:'2020-01-01T00:00:00Z'},{...good,prices:[{label:'a',amount:100},{label:'b',amount:'500'}]}]){
+  const e=core.normalizeFeed({...feed,events:[{...event,registrationDetails}]},now).events[0];assert.ok(e);assert.equal(core.registrationInfo(e).price,'未確定');
+ }
+ assert.deepEqual(core.registrationInfo(null),{station:'未確定',price:'未確定'});
+});
+
+test('a single age-specific early price keeps its eligibility visible',()=>{
+ assert.equal(core.registrationInfo({registrationDetails:{station:'品川',prices:[{label:'30代 早割チケット',amount:4200}]}}).price,'30代 4,200円');
+});

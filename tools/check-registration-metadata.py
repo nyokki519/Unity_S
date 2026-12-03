@@ -1,0 +1,57 @@
+"""Synthetic-only integration checks for station and LINE early-bird base fees."""
+import os
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+from registration_test_support import RegistrationHarness,launch_browser
+OUT=Path(os.environ.get('METADATA_SCREENSHOT_DIR','/tmp/unity-metadata-check'));OUT.mkdir(parents=True,exist_ok=True)
+def detail(amount=1300,checked='2026-12-02T09:00:00Z'):
+ return {'station':'品川','prices':[{'label':'早割1','amount':amount}],'currency':'JPY','basis':'early_bird_base_fee','checkedAt':checked}
+def enter_review(page):
+ page.locator('#event-dec-one').check();page.locator('#to-details').click();page.locator('#name').fill('Synthetic metadata participant');page.locator('#experience-first').check();page.locator('#review-button').click()
+def visible_every_step(browser):
+ for width in [320,390,1440]:
+  h=RegistrationHarness();h.state['events'][0]['registrationDetails']=detail();ctx,page,errors=h.new_page(browser,width=width)
+  card=page.locator('label:has(#event-dec-one)');assert '品川駅' in card.inner_text() and '1,300円' in card.inner_text(),'event card omits station or base fee'
+  page.locator('#event-dec-one').check();page.locator('#to-details').click();assert '1,300円' in page.locator('#selected-event').inner_text()
+  page.locator('#name').fill('Synthetic metadata participant');page.locator('#experience-first').check();page.locator('#review-button').click();assert '品川駅' in page.locator('#review-summary').inner_text() and '1,300円' in page.locator('#review-summary').inner_text()
+  page.screenshot(path=str(OUT/f'review-{width}.png'),full_page=True)
+  page.locator('#send-button').click();page.locator('#result').wait_for();assert '1,300円' in page.locator('#result-summary').inner_text()
+  assert len(h.posts)==1 and all('1,300' not in str(value) for value in h.posts[0].values()),'display-only fee leaked into Google payload'
+  assert not errors,errors;ctx.close()
+def changes_require_reselection(browser):
+ h=RegistrationHarness();h.state['events'][0]['registrationDetails']=detail();ctx,page,errors=h.new_page(browser)
+ page.locator('#event-dec-one').check();h.state['events'][0]['registrationDetails']=detail(checked='2026-12-02T09:01:00Z');page.locator('#refresh-events').click();page.wait_for_timeout(100);assert page.locator('#event-dec-one').is_checked(),'verification timestamp alone clears selection'
+ h.state['events'][0]['registrationDetails']=detail(amount=1500);page.locator('#refresh-events').click();page.wait_for_timeout(100);assert not page.locator('#event-dec-one').is_checked(),'changed fee kept an accepted selection'
+ assert 'もう一度' in page.locator('#feed-status').inner_text();assert not errors,errors;ctx.close()
+def legacy_fallback_and_unknown(browser):
+ for failure in ['http','invalid']:
+  h=RegistrationHarness();h.state['catalog_failure']=failure;ctx,page,errors=h.new_page(browser)
+  assert '/api/public/registration-events' in h.feed_paths,'catalog failure did not fall back to legacy'
+  card=page.locator('label:has(#event-dec-one)');assert '未確定' in card.inner_text()
+  special=page.locator('label:has(#event-unity-special-2026-12-19)');assert '未確定' in special.inner_text()
+  enter_review(page);assert 'LINE早割' in page.locator('#review-summary').inner_text() and '未確定' in page.locator('#review-summary').inner_text()
+  assert not errors,errors;ctx.close()
+def multi_age_and_manual(browser):
+ h=RegistrationHarness();d=detail();d['prices']=[{'label':'20代 早割チケット','amount':3500},{'label':'30代 早割チケット','amount':4200}];h.state['events'][0]['registrationDetails']=d
+ ctx,page,errors=h.new_page(browser,width=320);card=page.locator('label:has(#event-dec-one)');assert '20代 3,500円' in card.inner_text() and '30代 4,200円' in card.inner_text()
+ assert page.evaluate('document.documentElement.scrollWidth<=innerWidth');card.scroll_into_view_if_needed();page.screenshot(path=str(OUT/'age-prices-320.png'))
+ page.locator('#manual-toggle').check();page.locator('#eventName').fill('Synthetic manual event');page.locator('#date').fill('2026-12-10');page.locator('#to-details').click();assert '未確定' in page.locator('#selected-event').inner_text()
+ assert not errors,errors;ctx.close()
+def stale_review_cannot_send_old_terms(browser):
+ for outcome in ['price','removed']:
+  h=RegistrationHarness();h.state['events'][0]['registrationDetails']=detail();ctx,page,errors=h.new_page(browser);enter_review(page)
+  if outcome=='price':h.state['events'][0]['registrationDetails']=detail(amount=1500,checked='2026-12-02T09:05:01Z')
+  else:h.state['events']=[]
+  page.clock.fast_forward(301000);page.locator('#send-button').click();page.wait_for_timeout(200)
+  assert not h.posts,'stale confirmation posted an event without verifying current terms'
+  assert page.locator('#event-step').is_visible(),'changed/removed event was not returned to selection'
+  assert page.locator('#name').input_value()=='Synthetic metadata participant'
+  assert not errors,errors;ctx.close()
+failures=[]
+with sync_playwright() as p:
+ browser=launch_browser(p)
+ for test in [visible_every_step,changes_require_reselection,legacy_fallback_and_unknown,multi_age_and_manual,stale_review_cannot_send_old_terms]:
+  try:test(browser);print('PASS',test.__name__)
+  except AssertionError as e:failures.append((test.__name__,str(e)));print('FAIL',test.__name__,str(e))
+ browser.close()
+assert not failures,failures

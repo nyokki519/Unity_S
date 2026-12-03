@@ -245,3 +245,6 @@ footer a { display: inline-flex; align-items: center; min-height: 44px; }
   .event-option:not(.event-option-special) .event-content > strong { font-size: 14px; }
   .event-option:not(.event-option-special) .event-qualifiers { font-size: 11px; }
 }
+
+.event-registration-info { color: #425b47; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.event-option:not(.event-option-special) .event-registration-info { font-size: 12px; line-height: 1.7; margin-top: 5px; }

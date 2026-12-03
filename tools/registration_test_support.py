@@ -23,8 +23,8 @@ def launch_browser(playwright):
 
 class RegistrationHarness:
  def __init__(self):
-  self.state={'events':[dict(e) for e in EVENTS],'failure':False,'claim':False,'claim_pending':False,'feed_pending':False,'send_pending':False,'send_failure':False}
-  self.posts=[];self.growth=[];self.pending_claims=[];self.pending_feeds=[];self.pending_sends=[]
+  self.state={'events':[dict(e) for e in EVENTS],'failure':False,'claim':False,'claim_pending':False,'feed_pending':False,'send_pending':False,'send_failure':False,'catalog_failure':None}
+  self.posts=[];self.growth=[];self.feed_paths=[];self.pending_claims=[];self.pending_feeds=[];self.pending_sends=[]
   self.headers={'Access-Control-Allow-Origin':'https://nyokki519.github.io','Access-Control-Allow-Headers':'Content-Type','Access-Control-Allow-Methods':'POST,GET,OPTIONS'}
  def claim_response(self,r):
   r.fulfill(status=200,headers=self.headers,json={'version':1,'enabled':self.state['claim'],'entry':'entry.998877'})
@@ -49,6 +49,9 @@ class RegistrationHarness:
    if u.path=='/api/public/growth':
     if r.request.method=='POST':self.growth.append(json.loads(r.request.post_data))
     r.fulfill(status=202,headers=self.headers,json={'ok':True});return
+   self.feed_paths.append(u.path)
+   if u.path=='/api/public/registration-catalog' and self.state['catalog_failure']:
+    r.fulfill(status=503 if self.state['catalog_failure']=='http' else 200,headers=self.headers,json={'error':'catalog_unavailable'});return
    if self.state['feed_pending']:self.pending_feeds.append(r);return
    self.feed_response(r);return
   if u.hostname=='unity-qr-free-79cc330c2434.kukki519.workers.dev':

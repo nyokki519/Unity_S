@@ -54,6 +54,35 @@
       ...events.filter(e => !e.special && (!month || e.date?.startsWith(month + "-"))),
     ];
   }
+  function registrationDetails(value, now) {
+    if (!value || value.currency !== "JPY" || value.basis !== "early_bird_base_fee" ||
+      typeof value.checkedAt !== "string" || !Number.isFinite(Date.parse(value.checkedAt)) ||
+      Date.parse(value.checkedAt) > now.getTime() + 300000 || now.getTime() - Date.parse(value.checkedAt) > 86400000) return null;
+    const validText = (v, max) => typeof v === "string" && v.trim().length > 0 && v.length <= max && !/[\x00-\x1f\x7f]/.test(v);
+    const station = validText(value.station, 30) ? value.station.trim() : null;
+    let prices = null;
+    if (Array.isArray(value.prices) && value.prices.length > 0 && value.prices.length <= 6 &&
+      value.prices.every(p => p && validText(p.label, 80) && Number.isSafeInteger(p.amount) && p.amount >= 0 && p.amount <= 1000000) &&
+      new Set(value.prices.map(p => p.label.trim())).size === value.prices.length)
+      prices = value.prices.map(p => ({label: p.label.trim(), amount: p.amount})).sort((a,b) => a.label.localeCompare(b.label) || a.amount-b.amount);
+    return {station, prices, checkedAt: value.checkedAt};
+  }
+  function registrationInfo(event) {
+    const details = event?.registrationDetails;
+    const station = details?.station ? details.station.replace(/駅$/, "") + "駅" : "未確定";
+    const yen = value => value.toLocaleString("ja-JP") + "円";
+    const label = value => value.replace(/早割(?:チケット|[0-9０-９]+)?/g, "").replace(/[【】🌻🌼]/gu, "").replace(/\s+/g, " ").trim();
+    const price = details?.prices ? details.prices.map(p => {
+      const qualifier = label(p.label);
+      const shown = details.prices.length > 1 ? qualifier || p.label : qualifier;
+      return (shown ? shown + " " : "") + yen(p.amount);
+    }).join(" ／ ") : "未確定";
+    return {station, price};
+  }
+  function eventSignature(event) {
+    return JSON.stringify([event.id,event.title,event.startsAt,event.endsAt,event.location,
+      event.registrationDetails?.station || null,event.registrationDetails?.prices || null]);
+  }
   const specialEvent = {
     id: "unity-special-2026-12-19",
     title: "クリスマス🤶＆大忘年会 欲張りparty🎉",
@@ -131,7 +160,7 @@
           ["tunagate.com", "www.tunagate.com"].includes(link.hostname) &&
           !link.username &&
           !link.password &&
-          /^\/event\/\d+\/?$/.test(link.pathname) &&
+          /^(?:\/event\/\d+\/?|\/circle\/93279\/events\/[1-9]\d{0,14})$/.test(link.pathname) &&
           !link.search &&
           !link.hash
         )
@@ -152,14 +181,16 @@
         location: clean(row.location, 250) || null,
         category: clean(row.category, 80) || null,
         url,
-        aliases: [],
+        aliases: Array.isArray(row.aliases) ? [...new Set(row.aliases.filter(a => typeof a === "string" && /^[A-Za-z0-9][A-Za-z0-9:_.-]{0,199}$/.test(a) && a !== row.id))].slice(0,10) : [],
+        registrationDetails: registrationDetails(row.registrationDetails, now),
       };
       const key = JSON.stringify([
         event.title, event.startsAt, event.endsAt && new Date(event.endsAt).toISOString(),
         event.location, event.category, event.url,
+        event.aliases.find(a => /^tunagate-93279-[1-9]\d{0,14}$/.test(a)) || (/^tunagate-93279-[1-9]\d{0,14}$/.test(event.id) ? event.id : null),
       ]);
       const existing = schedules.get(key);
-      if (existing) existing.aliases.push(event.id);
+      if (existing) existing.aliases.push(event.id, ...event.aliases);
       else {
         schedules.set(key, event);
         events.push(event);
@@ -168,6 +199,7 @@
     return {
       scope,
       months: scope === "monthly" ? [months[0]] : payload.months,
+      partial: payload.partial === true,
       events: events.sort(
         (a, b) =>
           a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id),
@@ -245,6 +277,8 @@
   }
   return {
     eventTitleParts,
+    registrationInfo,
+    eventSignature,
     eventMonths,
     filterEventsByMonth,
     withSpecialEvents,

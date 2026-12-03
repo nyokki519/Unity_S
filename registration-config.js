@@ -1,6 +1,8 @@
 /* Public entry names only. Existing three answers work; metadata is optional. */
 window.UnityRegistrationConfig = {
   enabled: true,
+  catalogUrl: "https://unity-analytics.vercel.app/api/public/registration-catalog",
+  catalogTimeoutMs: 22000,
   feedUrl: "https://unity-analytics.vercel.app/api/public/registration-events",
   monthlyFeedUrl: "https://unity-analytics.vercel.app/api/public/events",
   timeoutMs: 8000,
