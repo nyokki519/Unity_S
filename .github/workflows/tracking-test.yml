@@ -18,6 +18,7 @@ jobs:
       REGISTRATION_SCREENSHOT_DIR: /tmp/unity-registration-ui/${{ matrix.browser }}/regression
       DESIGN_SCREENSHOT_DIR: /tmp/unity-registration-ui/${{ matrix.browser }}/design
       CONTACT_SCREENSHOT_DIR: /tmp/unity-registration-ui/${{ matrix.browser }}/contact
+      POLISH_SCREENSHOT_DIR: /tmp/unity-registration-ui/${{ matrix.browser }}/polish
       SPEED_SCREENSHOT_DIR: /tmp/unity-registration-ui/${{ matrix.browser }}/speed
       METADATA_SCREENSHOT_DIR: /tmp/unity-registration-ui/${{ matrix.browser }}/metadata
       LIFECYCLE_SCREENSHOT_DIR: /tmp/unity-registration-ui/${{ matrix.browser }}/lifecycle
@@ -41,6 +42,7 @@ jobs:
       - run: python tools/run-registration-check.py tools/check-registration-lifecycle.py
       - run: python tools/run-registration-check.py tools/check-registration-metadata.py
       - run: python tools/run-registration-check.py tools/check-registration-speed.py
+      - run: python tools/run-registration-check.py tools/check-registration-polish.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -24,6 +24,17 @@
     claimInfo = null,
     claimCode = null;
   const originalLineUrl = $("line-link").href;
+  const eventActions = form.querySelector(".event-actions");
+  const actionsObserver = typeof ResizeObserver === "function" ? new ResizeObserver(updateStickyActions) : null;
+  actionsObserver?.observe(eventActions);
+  window.addEventListener("resize", updateStickyActions);
+  window.visualViewport?.addEventListener("resize", updateStickyActions);
+  function updateStickyActions() {
+    if (pageDeparted) return;
+    const viewportHeight = window.visualViewport?.height || window.innerHeight;
+    const fits = actionsObserver && eventActions.getBoundingClientRect().height <= viewportHeight / 2;
+    eventActions.style.setProperty("--selection-position", fits ? "sticky" : "static");
+  }
   const claimReady = loadClaimConfig();
   async function loadClaimConfig() {
     const helper = window.UnityQrClaim;
@@ -59,10 +70,14 @@
   });
   const eventDateLabel = (e) => dateFormat.format(new Date(e.startsAt)) + " · " + timeFormat.format(new Date(e.startsAt));
   const signature = core.eventSignature;
-  const registrationText = event => {
+  const registrationDisplay = event => {
     const info = core.registrationInfo(event);
-    if (initialDetailsPending && event && !event.special) return "エリア：確認中 · LINE割：確認中";
-    return "エリア：" + (info.area === "未確定" ? "別途ご案内" : info.area) + " · LINE割：" + info.price;
+    if (initialDetailsPending && event && !event.special) return {area: "確認中", price: "確認中"};
+    return {area: info.area === "未確定" ? "別途ご案内" : info.area, price: info.price};
+  };
+  const registrationText = event => {
+    const info = registrationDisplay(event);
+    return "エリア：" + info.area + " · LINE割：" + info.price;
   };
   function node(tag, text, className) {
     const el = document.createElement(tag);
@@ -71,9 +86,23 @@
     return el;
   }
   const venueNotice = "会場の詳細は別途ご案内します";
+  function priceCopy(value) {
+    const price = node("span", undefined, "fee-value");
+    for (const part of value.split(/(\d[\d,]*円)/g)) {
+      if (part) price.append(node(/^\d[\d,]*円$/.test(part) ? "b" : "span", part,
+        /^\d[\d,]*円$/.test(part) ? "fee-amount" : "fee-qualifier"));
+    }
+    return price;
+  }
   function registrationCopy(event) {
+    const info = registrationDisplay(event);
     const copy = node("small", undefined, "event-location event-registration-info");
-    copy.append(node("span", registrationText(event), "registration-terms"), node("span", venueNotice, "venue-note"));
+    const terms = node("span", undefined, "registration-terms");
+    const price = node("span", undefined, "registration-price");
+    price.dataset.multiple = String((event?.registrationDetails?.prices?.length || 0) > 1);
+    price.append(node("span", "LINE割：", "fee-label"), priceCopy(info.price));
+    terms.append(node("span", "エリア：" + info.area, "registration-area"), price);
+    copy.append(terms, node("span", venueNotice, "venue-note"));
     return copy;
   }
   function selected() {
@@ -172,6 +201,10 @@
     for (const [title, value] of rows) {
       const row = node("div");
       const description = node("dd", value || "");
+      if (title === "LINE割") {
+        description.className = "summary-price";
+        description.replaceChildren(priceCopy(value || ""));
+      }
       if (title === "エリア") description.append(node("small", venueNotice, "venue-note"));
       row.append(node("dt", title), description);
       target.append(row);
@@ -183,13 +216,17 @@
     for (const input of $("event-list").querySelectorAll("input")) input.required = !manual;
     $("selected-choice").hidden = !choice || manual;
     $("selection-status").replaceChildren();
-    if (choice) $("selection-status").append(
-      node("span", eventDateLabel(choice), "selection-date"),
-      node("strong", choice.title, "selection-name"),
-    );
+    if (choice) {
+      const meta = node("span", undefined, "selection-meta");
+      const price = node("span", undefined, "selection-price");
+      price.append("LINE割：", priceCopy(registrationDisplay(choice).price));
+      meta.append(node("span", eventDateLabel(choice), "selection-date"), price);
+      $("selection-status").append(meta, node("strong", choice.title, "selection-name"));
+    }
     $("selection-hint").hidden = Boolean(choice) && !manual;
     $("selection-hint").textContent = manual ? "イベント名と参加日を入力して、次へ。" : "イベントを1つ選んで、次へ。";
     $("show-selected-month").hidden = !choice || !activeMonth || choice.special || choice.date.slice(0, 7) === activeMonth;
+    updateStickyActions();
   }
   function setMonth(month) {
     activeMonth = month;
@@ -243,8 +280,14 @@
       if (event.special) content.append(node("span", "12/19 Unity SPECIAL EVENT", "special-event-badge"));
       else if (event.category) content.append(node("span", event.category, "event-category"));
       content.append(node("span", eventDateLabel(event), "event-date"), node("strong", event.special ? "クリスマス🤶＆大忘年会" : titleParts.title), registrationCopy(event));
-      if (!event.special && titleParts.qualifiers.length) content.insertBefore(
-        node("span", titleParts.qualifiers.join(" · "), "event-qualifiers"), content.querySelector("small"));
+      if (!event.special && titleParts.qualifiers.length) {
+        const tags = node("span", undefined, "event-qualifiers");
+        for (const qualifier of titleParts.qualifiers) {
+          const text = qualifier.replace(/[🌻🌼🔰☕📚🎯🎲\uFE0F]/gu, "").trim() || qualifier;
+          if (text) tags.append(node("span", text, "event-tag"));
+        }
+        if (tags.childNodes.length) content.insertBefore(tags, content.querySelector("small"));
+      }
       if (event.special) {
         content.querySelector(".event-date").hidden = true;
         content.insertBefore(node("span", "欲張りparty🎉", "special-event-subtitle"), content.querySelector("small"));
@@ -503,9 +546,7 @@
     $("result-line-guide").textContent = first
       ? `公式LINEの追加と「${message}」の送信をお願いします。`
       : "公式LINEで「参加希望」とお送りください。";
-    $("line-link").textContent = first
-      ? "公式LINEを追加してメッセージを送る ↗"
-      : "公式LINEを開く ↗";
+    $("line-link").textContent = "公式LINEを開く ↗";
     $("copy-line").textContent = `「${message}」をコピー`;
   }
   async function ensureCurrentSelection(panel) {
@@ -682,6 +723,9 @@
   // Form values remain memory-only and are removed from the back/forward cache.
   window.addEventListener("pagehide", () => {
     pageDeparted = true;
+    actionsObserver?.disconnect();
+    window.removeEventListener("resize", updateStickyActions);
+    window.visualViewport?.removeEventListener("resize", updateStickyActions);
     if (sent) leftAfterSend = true;
     $("dialog-line-link").href=originalLineUrl;
     if($("line-send-dialog").open && typeof $("line-send-dialog").close==='function')$("line-send-dialog").close();
