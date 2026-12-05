@@ -262,3 +262,17 @@ test('missing, invalid, stale and total-based fees become unknown without hiding
 test('a single age-specific early price keeps its eligibility visible',()=>{
  assert.equal(core.registrationInfo({registrationDetails:{station:'品川',prices:[{label:'30代 早割チケット',amount:4200}]}}).price,'30代 4,200円');
 });
+
+test('unavailable metadata hides even valid amounts and changes the selection signature',()=>{
+ const now=new Date('2026-12-02T09:00:00Z');
+ const details={station:'品川',currency:'JPY',basis:'early_bird_base_fee',checkedAt:now.toISOString(),prices:[{label:'早割',amount:1800}]};
+ const payload={version:1,timeZone:'Asia/Tokyo',months:core.japanMonths(now),events:[{id:'full-test',title:'ダーツ会',startsAt:'2026-12-06T05:00:00Z',registrationDetails:details}]};
+ const open=core.normalizeFeed(payload,now).events[0];
+ payload.events[0].registrationDetails={...details,unavailable:true};
+ const full=core.normalizeFeed(payload,now).events[0];
+ assert.equal(full.registrationDetails.prices,null);
+ assert.equal(core.registrationInfo(full).price,'満席');
+ assert.notEqual(core.eventSignature(open),core.eventSignature(full));
+ payload.events[0].registrationDetails={...details,unavailable:'true'};
+ assert.equal(core.registrationInfo(core.normalizeFeed(payload,now).events[0]).price,'1,800円');
+});
