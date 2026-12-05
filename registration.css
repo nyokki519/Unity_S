@@ -163,10 +163,10 @@ input[aria-invalid="true"] { border-color: var(--error); background: #fffafa; }
 .policy { padding: 18px; background: #f7f4eb; border: 1px solid #e3ddcd; border-radius: var(--radius-card); margin: 22px 0; }
 .policy strong { font-size: 13px; }
 .policy p { margin: 8px 0 0; font-size: 13px; line-height: 1.85; color: #5e6559; }
-.cancellation-rates { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
+.cancellation-rates { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,6.25em),1fr)); gap: 10px; margin: 14px 0; }
 .cancellation-rates > div { padding: 10px 14px; border: 1px solid #e1d8c1; background: #fffdf6; border-radius: 8px; }
 .cancellation-rates dt { font-size: 12px; color: #655c46; }
-.cancellation-rates dd { margin: 2px 0 0; color: #655125; font-size: 20px; font-weight: 700; line-height: 1.5; }
+.cancellation-rates dd { margin: 2px 0 0; color: #655125; font-size: 20px; font-weight: 700; line-height: 1.5; overflow-wrap: anywhere; }
 .summary { margin: 18px 0 10px; }
 .summary > div { display: grid; grid-template-columns: 78px minmax(0,1fr); gap: 15px; padding: 14px 0; border-bottom: 1px solid #e2e7db; }
 .summary > div:first-child { padding-top: 0; }

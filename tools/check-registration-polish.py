@@ -54,7 +54,7 @@ def pending_unknown_and_zero_are_not_confused(browser):
  h=harness();h.state.update(catalog_pending=True,catalog_events=[dict(e) for e in h.state['events']]);h.state['events']=[{k:v for k,v in e.items() if k!='registrationDetails'} for e in h.state['events']]
  ctx,page,errors=h.new_page(browser);card=page.locator('label:has(#event-dec-one)');assert '確認中' in card.inner_text() and not card.locator('.fee-amount').count()
  h.release_catalogs();page.wait_for_function("document.querySelector('#public-events').getAttribute('aria-busy')==='false'");assert card.locator('.fee-amount').inner_text()=='1,300円';assert not errors;ctx.close()
-def enlarged_large_fees_fit_every_stage(browser):
+def enlarged_controls_and_fees_fit_every_stage(browser):
  h=harness([{'label':'20代早割チケット','amount':1000000},{'label':'30代早割チケット','amount':4200}]);ctx,page,errors=h.new_page(browser,width=320,height=900)
  def enlarge_and_check():
   page.evaluate("""() => {
@@ -64,6 +64,10 @@ def enlarged_large_fees_fit_every_stage(browser):
   }""")
   geometry=page.evaluate("""() => ({stage:['event-step','details','review','result'].find(id=>!document.getElementById(id).hidden),viewport:innerWidth,page:document.documentElement.scrollWidth,nodes:[...document.querySelectorAll('body *')].filter(el=>el.getClientRects().length&&!el.closest('.sr-only')&&el.tagName!=='INPUT'&&(el.getBoundingClientRect().right>innerWidth+1||(getComputedStyle(el).overflowX==='visible'&&el.scrollWidth>el.clientWidth+1))).slice(0,16).map(el=>({tag:el.tagName,cls:el.className,id:el.id,right:el.getBoundingClientRect().right,width:el.clientWidth,scroll:el.scrollWidth,min:getComputedStyle(el).minWidth,max:getComputedStyle(el).maxWidth,display:getComputedStyle(el).display,text:el.textContent.slice(0,35)}))})""")
   if geometry['page']>geometry['viewport']:page.screenshot(path=str(OUT/'enlarged-overflow.png'),full_page=True)
+  rates=page.locator('.cancellation-rates')
+  if rates.is_visible():
+   box=rates.bounding_box();children=rates.locator(':scope > div').evaluate_all('els=>els.map(el=>el.getBoundingClientRect().toJSON())')
+   assert all(child['right']<=box['x']+box['width']+1 for child in children),('cancellation percentages escape their group',box,children)
   assert geometry['page']<=geometry['viewport'],('large fee overflows with enlarged text',geometry)
   assert not page.locator('.fee-value').evaluate_all('els=>els.some(el=>el.getClientRects().length&&el.scrollWidth>el.clientWidth+1)'),'price digits escape their available width'
  enlarge_and_check();details(page);enlarge_and_check();page.locator('#review-button').click();enlarge_and_check();page.locator('#send-button').click();page.locator('#result').wait_for();page.keyboard.press('Escape');enlarge_and_check()
@@ -84,7 +88,7 @@ def enlarged_multi_fee_selection_leaves_room_for_events(browser):
  assert '3,500円' in page.locator('#selection-status').inner_text() and '4,200円' in page.locator('#selection-status').inner_text()
  page.set_viewport_size({'width':320,'height':1400});page.wait_for_function("getComputedStyle(document.querySelector('.event-actions')).position==='sticky'")
  assert not errors;ctx.close()
-checks=[tags_keep_source_identity_and_price_is_legible,selected_price_and_all_age_amounts_remain_visible,result_prioritizes_line_without_claiming_storage_success,pending_unknown_and_zero_are_not_confused,enlarged_large_fees_fit_every_stage,meaningful_icon_only_condition_survives_cleanup,enlarged_multi_fee_selection_leaves_room_for_events]
+checks=[tags_keep_source_identity_and_price_is_legible,selected_price_and_all_age_amounts_remain_visible,result_prioritizes_line_without_claiming_storage_success,pending_unknown_and_zero_are_not_confused,enlarged_controls_and_fees_fit_every_stage,meaningful_icon_only_condition_survives_cleanup,enlarged_multi_fee_selection_leaves_room_for_events]
 failures=[]
 with sync_playwright() as p:
  browser=launch_browser(p)
