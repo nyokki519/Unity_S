@@ -8,7 +8,7 @@ LONG={**EVENTS[0],'id':'long-title','startsAt':'2026-12-10T05:00:00Z','title':('
 
 def magnify_text(page):
  page.evaluate('''() => {
-  const nodes=[...document.querySelectorAll('body,h1,h2,h3,p,span,small,strong,label,legend,dt,dd,button,input,a,li')];
+  const nodes=[...document.querySelectorAll('body,h1,h2,h3,p,span,small,strong,b,label,legend,dt,dd,button,input,a,li')];
   const sizes=nodes.map(el=>[el,parseFloat(getComputedStyle(el).fontSize)]);
   for(const [el,size] of sizes)el.style.fontSize=(size*2)+'px';
  }''')
@@ -92,7 +92,7 @@ def title_qualifiers_preserve_identity(browser):
  label=page.locator('.event-option:has(#event-qualified-one)')
  assert label.locator('.event-qualifiers').count()==1,'source qualifiers are not separated from the main title'
  assert label.locator('.event-content > strong').inner_text()=='ボードゲームカフェ会'
- assert '20代限定' in label.inner_text() and '初参加・初心者🔰歓迎' in label.inner_text()
+ assert '20代限定' in label.inner_text() and '初参加・初心者歓迎' in label.inner_text()  # decorative emoji is presentation-only
  assert original in page.locator('#event-qualified-one').get_attribute('aria-label')
  page.locator('#event-qualified-one').check();page.locator('#to-details').click()
  assert original in page.locator('#selected-event').inner_text()
