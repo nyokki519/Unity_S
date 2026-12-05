@@ -62,7 +62,9 @@ def enlarged_large_fees_fit_every_stage(browser):
    const sizes=nodes.map(el=>[el,parseFloat(getComputedStyle(el).fontSize)]);
    for(const [el,size] of sizes){el.style.fontSize=(size*2)+'px';el.dataset.polishEnlarged='true';}
   }""")
-  assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),'large fee overflows with enlarged text'
+  geometry=page.evaluate("""() => ({stage:['event-step','details','review','result'].find(id=>!document.getElementById(id).hidden),viewport:innerWidth,page:document.documentElement.scrollWidth,nodes:[...document.querySelectorAll('body,main,.card,.event-option,.event-content,.registration-terms,.registration-price,.fee-value,.fee-amount,.summary dd,.primary')].filter(el=>el.getClientRects().length&&el.scrollWidth>el.clientWidth+1).slice(0,10).map(el=>({tag:el.tagName,cls:el.className,id:el.id,width:el.clientWidth,scroll:el.scrollWidth,min:getComputedStyle(el).minWidth,max:getComputedStyle(el).maxWidth,display:getComputedStyle(el).display,text:el.textContent.slice(0,35)}))})""")
+  if geometry['page']>geometry['viewport']:page.screenshot(path=str(OUT/'enlarged-overflow.png'),full_page=True)
+  assert geometry['page']<=geometry['viewport'],('large fee overflows with enlarged text',geometry)
   assert not page.locator('.fee-value').evaluate_all('els=>els.some(el=>el.getClientRects().length&&el.scrollWidth>el.clientWidth+1)'),'price digits escape their available width'
  enlarge_and_check();details(page);enlarge_and_check();page.locator('#review-button').click();enlarge_and_check();page.locator('#send-button').click();page.locator('#result').wait_for();page.keyboard.press('Escape');enlarge_and_check()
  assert not errors;ctx.close()
