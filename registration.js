@@ -77,7 +77,7 @@
   };
   const registrationText = event => {
     const info = registrationDisplay(event);
-    return "エリア：" + info.area + " · LINE割：" + info.price;
+    return "エリア：" + info.area + " · " + (info.price === "満席" ? info.price : "LINE割：" + info.price);
   };
   function node(tag, text, className) {
     const el = document.createElement(tag);
@@ -87,7 +87,7 @@
   }
   const venueNotice = "会場の詳細は別途ご案内します";
   function priceCopy(value) {
-    const price = node("span", undefined, "fee-value");
+    const price = node("span", undefined, value === "満席" ? "fee-value fee-unavailable" : "fee-value");
     for (const part of value.split(/(\d[\d,]*円)/g)) {
       if (part) price.append(node(/^\d[\d,]*円$/.test(part) ? "b" : "span", part,
         /^\d[\d,]*円$/.test(part) ? "fee-amount" : "fee-qualifier"));
@@ -100,7 +100,8 @@
     const terms = node("span", undefined, "registration-terms");
     const price = node("span", undefined, "registration-price");
     price.dataset.multiple = String((event?.registrationDetails?.prices?.length || 0) > 1);
-    price.append(node("span", "LINE割：", "fee-label"), priceCopy(info.price));
+    if (info.price !== "満席") price.append(node("span", "LINE割：", "fee-label"));
+    price.append(priceCopy(info.price));
     terms.append(node("span", "エリア：" + info.area, "registration-area"), price);
     copy.append(terms, node("span", venueNotice, "venue-note"));
     return copy;
@@ -191,7 +192,7 @@
             : null,
       ],
       ["エリア", core.registrationInfo(manual ? null : event).area === "未確定" ? "別途ご案内" : core.registrationInfo(event).area],
-      ["LINE割", core.registrationInfo(manual ? null : event).price === "未確定"
+      [core.registrationInfo(manual ? null : event).price === "満席" ? "募集状況" : "LINE割", core.registrationInfo(manual ? null : event).price === "未確定"
         ? "未確定（公式LINEでご確認ください）" : core.registrationInfo(event).price],
       ["お名前", d.name],
       ["参加経験", d.experience === "first" ? "初めて" : "参加したことがある"],
@@ -201,7 +202,7 @@
     for (const [title, value] of rows) {
       const row = node("div");
       const description = node("dd", value || "");
-      if (title === "LINE割") {
+      if (title === "LINE割" || title === "募集状況") {
         description.className = "summary-price";
         description.replaceChildren(priceCopy(value || ""));
       }
@@ -219,7 +220,9 @@
     if (choice) {
       const meta = node("span", undefined, "selection-meta");
       const price = node("span", undefined, "selection-price");
-      price.append("LINE割：", priceCopy(registrationDisplay(choice).price));
+      const fee = registrationDisplay(choice).price;
+      if (fee !== "満席") price.append("LINE割：");
+      price.append(priceCopy(fee));
       meta.append(node("span", eventDateLabel(choice), "selection-date"), price);
       $("selection-status").append(meta, node("strong", choice.title, "selection-name"));
     }
@@ -401,6 +404,7 @@
     if (previous.endsAt && previous.endsAt !== next.endsAt) return false;
     if (previous.location && previous.location !== next.location) return false;
     const before = previous.registrationDetails, after = next.registrationDetails;
+    if ((before?.unavailable === true) !== (after?.unavailable === true)) return false;
     if (before?.station && before.station !== after?.station) return false;
     if (before?.prices && JSON.stringify(before.prices) !== JSON.stringify(after?.prices)) return false;
     return true;

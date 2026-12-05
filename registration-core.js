@@ -65,14 +65,14 @@
       value.prices.every(p => p && validText(p.label, 80) && Number.isSafeInteger(p.amount) && p.amount >= 0 && p.amount <= 1000000) &&
       new Set(value.prices.map(p => p.label.trim())).size === value.prices.length)
       prices = value.prices.map(p => ({label: p.label.trim(), amount: p.amount})).sort((a,b) => a.label.localeCompare(b.label) || a.amount-b.amount);
-    return {station, prices, checkedAt: value.checkedAt};
+    return {station, prices: value.unavailable === true ? null : prices, checkedAt: value.checkedAt, ...(value.unavailable === true ? {unavailable: true} : {})};
   }
   function registrationInfo(event) {
     const details = event?.registrationDetails;
     const area = details?.station ? details.station.replace(/駅$/, "") : "未確定";
     const yen = value => value.toLocaleString("ja-JP") + "円";
     const label = value => value.replace(/早割(?:チケット|[0-9０-９]+)?/g, "").replace(/[【】🌻🌼]/gu, "").replace(/\s+/g, " ").trim();
-    const price = details?.prices ? details.prices.map(p => {
+    const price = details?.unavailable === true ? "満席" : details?.prices ? details.prices.map(p => {
       const qualifier = label(p.label);
       const shown = details.prices.length > 1 ? qualifier || p.label : qualifier;
       return (shown ? shown + " " : "") + yen(p.amount);
@@ -81,7 +81,7 @@
   }
   function eventSignature(event) {
     return JSON.stringify([event.id,event.title,event.startsAt,event.endsAt,event.location,
-      event.registrationDetails?.station || null,event.registrationDetails?.prices || null]);
+      event.registrationDetails?.station || null,event.registrationDetails?.prices || null,event.registrationDetails?.unavailable === true]);
   }
   const specialEvent = {
     id: "unity-special-2026-12-19",

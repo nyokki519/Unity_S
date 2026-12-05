@@ -88,7 +88,35 @@ def enlarged_multi_fee_selection_leaves_room_for_events(browser):
  assert '3,500円' in page.locator('#selection-status').inner_text() and '4,200円' in page.locator('#selection-status').inner_text()
  page.set_viewport_size({'width':320,'height':1400});page.wait_for_function("getComputedStyle(document.querySelector('.event-actions')).position==='sticky'")
  assert not errors;ctx.close()
-checks=[tags_keep_source_identity_and_price_is_legible,selected_price_and_all_age_amounts_remain_visible,result_prioritizes_line_without_claiming_storage_success,pending_unknown_and_zero_are_not_confused,enlarged_controls_and_fees_fit_every_stage,meaningful_icon_only_condition_survives_cleanup,enlarged_multi_fee_selection_leaves_room_for_events]
+def full_status_replaces_money_at_every_stage(browser):
+ for width in [320,390,1440]:
+  h=harness();h.state['events'][0]['registrationDetails']['unavailable']=True
+  ctx,page,errors=h.new_page(browser,width=width,height=900)
+  card=page.locator('label:has(#event-dec-one)');status=card.locator('.fee-unavailable')
+  assert status.inner_text()=='満席' and status.evaluate('el=>getComputedStyle(el).color')=='rgb(161, 53, 53)'
+  assert not card.locator('.fee-amount').count() and 'LINE割' not in card.inner_text()
+  page.locator('#event-dec-one').check();assert page.locator('#selection-status .fee-unavailable').inner_text()=='満席'
+  page.locator('#to-details').click();assert page.locator('#selected-event .fee-unavailable').inner_text()=='満席'
+  page.locator('#name').fill('Synthetic capacity participant');page.locator('#experience-returning').check();page.locator('#review-button').click()
+  assert page.locator('#review-summary .fee-unavailable').inner_text()=='満席'
+  assert not page.locator('#review-summary .fee-amount').count()
+  page.locator('#send-button').click();page.locator('#result').wait_for()
+  assert page.locator('#result-summary .fee-unavailable').inner_text()=='満席'
+  assert not page.locator('#result-summary .fee-amount').count()
+  assert page.evaluate('document.documentElement.scrollWidth<=innerWidth') and not errors
+  assert len(h.posts)==1;page.keyboard.press('Escape');page.screenshot(path=str(OUT/f'full-status-{width}.png'),full_page=True);ctx.close()
+def availability_refresh_requires_reselection(browser):
+ h=harness();ctx,page,errors=h.new_page(browser)
+ page.locator('#event-dec-one').check();h.state['events'][0]['registrationDetails']['unavailable']=True
+ page.locator('#refresh-events').click();page.wait_for_timeout(100)
+ assert not page.locator('#event-dec-one').is_checked()
+ assert page.locator('label:has(#event-dec-one) .fee-unavailable').inner_text()=='満席'
+ page.locator('#event-dec-one').check();h.state['events'][0]['registrationDetails']['unavailable']=False
+ page.locator('#refresh-events').click();page.wait_for_timeout(100)
+ assert not page.locator('#event-dec-one').is_checked()
+ assert page.locator('label:has(#event-dec-one) .fee-amount').inner_text()=='1,300円'
+ assert not errors;ctx.close()
+checks=[full_status_replaces_money_at_every_stage,availability_refresh_requires_reselection,tags_keep_source_identity_and_price_is_legible,selected_price_and_all_age_amounts_remain_visible,result_prioritizes_line_without_claiming_storage_success,pending_unknown_and_zero_are_not_confused,enlarged_controls_and_fees_fit_every_stage,meaningful_icon_only_condition_survives_cleanup,enlarged_multi_fee_selection_leaves_room_for_events]
 failures=[]
 with sync_playwright() as p:
  browser=launch_browser(p)

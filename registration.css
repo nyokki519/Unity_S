@@ -252,3 +252,6 @@ footer a { display: inline-flex; align-items: center; min-height: 44px; color: v
   .month-filter[aria-pressed="true"] { font-weight: 900; }
   .primary { border: 2px solid ButtonText; }
 }
+
+/* Closed, full and cancelled events share the requested capacity label. */
+.fee-value.fee-unavailable { color: var(--error); font-weight: 750; }
