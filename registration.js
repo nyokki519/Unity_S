@@ -72,7 +72,8 @@
   const signature = core.eventSignature;
   const registrationDisplay = event => {
     const info = core.registrationInfo(event);
-    if (initialDetailsPending && event && !event.special) return {area: "確認中", price: "確認中"};
+    if (event?.special) return {area: "別途ご案内", price: "満枠"};
+    if (initialDetailsPending && event) return {area: "確認中", price: "確認中"};
     return {area: info.area === "未確定" ? "別途ご案内" : info.area, price: info.price};
   };
   const registrationText = event => {
@@ -266,13 +267,15 @@
   function renderEvents() {
     const visible = core.filterEventsByMonth(events, activeMonth), fragment = document.createDocumentFragment();
     for (const event of visible) {
-      const label = node("label", undefined, event.special ? "event-option event-option-special" : "event-option");
+      const label = node("label", undefined, event.special ? "event-option event-option-special event-option-full" : "event-option");
       const radio = node("input");
       radio.type = "radio";
       radio.name = "event-choice";
       radio.value = event.id;
       radio.id = "event-" + event.id;
       radio.checked = event.id === selectedId;
+      radio.disabled = event.special === true;
+      if (event.special) radio.setAttribute("aria-label", "クリスマス＆大忘年会は満枠のため選択できません");
       radio.setAttribute("aria-describedby", "error-event");
       const calendar = node("span", undefined, "event-calendar");
       calendar.setAttribute("aria-hidden", "true");
@@ -280,7 +283,7 @@
       const content = node("span", undefined, "event-content");
       const titleParts = core.eventTitleParts(event.title);
       if (!event.special) radio.setAttribute("aria-label", eventDateLabel(event) + " " + event.title + " " + registrationText(event));
-      if (event.special) content.append(node("span", "12/19 Unity SPECIAL EVENT", "special-event-badge"));
+      if (event.special) content.append(node("span", "12/19 Unity SPECIAL EVENT", "special-event-badge"), node("span", "満枠", "special-full-badge"));
       else if (event.category) content.append(node("span", event.category, "event-category"));
       content.append(node("span", eventDateLabel(event), "event-date"), node("strong", event.special ? "クリスマス🤶＆大忘年会" : titleParts.title), registrationCopy(event));
       if (!event.special && titleParts.qualifiers.length) {
@@ -313,6 +316,7 @@
         errors({});
         updateSelection();
       });
+      if (event.special) label.setAttribute("aria-disabled", "true");
       label.append(calendar, content, radio);
       fragment.append(label);
     }
