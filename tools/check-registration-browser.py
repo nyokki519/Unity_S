@@ -197,14 +197,12 @@ with sync_playwright() as p:
         special_page.set_viewport_size({'width':width,'height':900})
         assert special_page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         special_page.screenshot(path=str(OUT/f'11-special-{width}.png'),full_page=True)
-    special_page.locator('#event-unity-special-2026-12-19').check();special_page.locator('#to-details').click()
-    assert '19:30' in special_page.locator('#selected-event').inner_text()
-    special_page.locator('#name').fill('Synthetic special participant');special_page.locator('#experience-first').check();special_page.locator('#review-button').click()
-    assert '19:30' in special_page.locator('#review-summary').inner_text()
-    before=len(posts);special_page.locator('#send-button').click();special_page.locator('#result').wait_for()
-    assert len(posts)==before+1
-    assert posts[-1][CONFIG['entries']['date']]==['2026-12-19']
-    assert posts[-1][CONFIG['entries']['eventId']]==['unity-special-2026-12-19']
+    special_radio=special_page.locator('#event-unity-special-2026-12-19')
+    assert special_radio.is_disabled(), 'full special event must not be selectable'
+    assert special_page.locator('.special-full-badge').inner_text()=='満枠'
+    before=len(posts)
+    assert special_page.locator('#to-details').is_disabled() or not special_radio.is_checked()
+    assert len(posts)==before, 'full special event must not submit'
     state['failure']=True;special_page.goto('https://nyokki519.github.io/Unity_S/');special_page.wait_for_timeout(300)
     assert special_page.locator('#event-list input').count()==1
     assert special_page.locator('#event-unity-special-2026-12-19').is_visible()
