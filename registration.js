@@ -134,7 +134,7 @@
     if (first) {
       const target =
         first === "event"
-          ? $("event-list").querySelector("input") || $("manual-toggle")
+          ? $("event-list").querySelector("input:not(:disabled)") || $("manual-toggle")
           : first === "experience"
             ? $("experience-first")
             : $(first);
