@@ -10,21 +10,26 @@ def review(page,manual=False):
  else:page.locator('#event-dec-one').check()
  page.locator('#to-details').click();page.locator('#name').fill('Synthetic lifecycle participant');page.locator('#experience-first').check();page.locator('#review-button').click()
 def leave(page):page.evaluate("dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))")
-def slow_feed_shows_local_special(browser):
+def slow_feed_keeps_full_special_visible_but_unselectable(browser):
  h=RegistrationHarness();h.state['feed_pending']=True;ctx,page,errors=h.new_page(browser)
  assert h.pending_feeds
- assert page.locator('#event-unity-special-2026-12-19').count()==1,'known special event is unnecessarily blocked by the remote feed'
+ special=page.locator('#event-unity-special-2026-12-19')
+ assert special.count()==1,'known special event is unnecessarily blocked by the remote feed'
+ assert special.is_disabled(),'full special event must remain unselectable during feed loading'
+ assert page.locator('.special-full-badge').inner_text()=='満枠'
  assert '読み込' in page.locator('#feed-status').inner_text()
- page.locator('#event-unity-special-2026-12-19').check();page.locator('#to-details').click();assert page.locator('#details').is_visible()
- h.release_feeds();page.wait_for_timeout(100);assert page.locator('#details').is_visible()
+ assert not special.is_checked()
+ h.release_feeds();page.wait_for_timeout(100)
+ assert page.locator('#event-unity-special-2026-12-19').is_disabled()
  assert not errors,errors;ctx.close()
-def failed_refresh_preserves_special_input(browser):
+def failed_refresh_keeps_full_special_unselectable(browser):
  h=RegistrationHarness();ctx,page,errors=h.new_page(browser)
  h.state['feed_pending']=True;page.locator('#refresh-events').click();page.wait_for_timeout(50)
- page.locator('#event-unity-special-2026-12-19').check();page.locator('#to-details').click();page.locator('#name').fill('Synthetic party participant')
+ special=page.locator('#event-unity-special-2026-12-19')
+ assert special.is_disabled(),'full special event became selectable during refresh'
  h.state['failure']=True;h.release_feeds();page.wait_for_timeout(100)
- assert page.locator('#details').is_visible(),'unrelated feed failure interrupts a valid special registration'
- assert page.locator('#name').input_value()=='Synthetic party participant'
+ assert page.locator('#event-unity-special-2026-12-19').is_disabled(),'feed failure must not unlock a full event'
+ assert page.locator('.special-full-badge').inner_text()=='満枠'
  assert not errors,errors;ctx.close()
 def failed_feed_preserves_manual_review(browser):
  h=RegistrationHarness();h.state['feed_pending']=True;ctx,page,errors=h.new_page(browser);review(page,manual=True)
@@ -70,19 +75,24 @@ def completed_departure_clears_private_display(browser):
  assert '問い合わせ' in page.locator('#line-link').inner_text()
  assert len(h.posts)==1 and not errors
  page.screenshot(path=str(OUT/'departed-contact-recovery.png'),full_page=True);ctx.close()
-def local_deep_link_does_not_wait_for_feed(browser):
+def full_special_deep_link_never_selects(browser):
  h=RegistrationHarness();h.state['feed_pending']=True;ctx,page,errors=h.new_page(browser,url=ORIGIN+'?event_id=unity-special-2026-12-19')
- assert page.locator('#event-unity-special-2026-12-19').count()==1,'local deep link waits for the remote feed'
- assert page.locator('#event-unity-special-2026-12-19').is_checked()
- h.release_feeds();page.wait_for_timeout(80);assert page.locator('#event-unity-special-2026-12-19').is_checked()
+ special=page.locator('#event-unity-special-2026-12-19')
+ assert special.count()==1,'local special event is blocked by the remote feed'
+ assert special.is_disabled() and not special.is_checked(),'deep link must not select a full event'
+ h.release_feeds();page.wait_for_timeout(80)
+ assert page.locator('#event-unity-special-2026-12-19').is_disabled()
+ assert not page.locator('#event-unity-special-2026-12-19').is_checked()
  assert not errors,errors;ctx.close()
-def user_choice_wins_over_delayed_deep_link(browser):
+def manual_choice_wins_over_delayed_deep_link(browser):
  h=RegistrationHarness();h.state['feed_pending']=True;ctx,page,errors=h.new_page(browser,url=ORIGIN+'?event_id=jan-one')
- assert page.locator('#event-unity-special-2026-12-19').count()==1,'local choice is blocked by the remote feed'
- page.locator('#event-unity-special-2026-12-19').check()
+ assert page.locator('#event-unity-special-2026-12-19').count()==1,'local special event is blocked by the remote feed'
+ assert page.locator('#event-unity-special-2026-12-19').is_disabled()
+ page.locator('#manual-toggle').check();page.locator('#eventName').fill('Synthetic manual choice');page.locator('#date').fill('2026-12-10')
  h.release_feeds();page.wait_for_timeout(100)
- assert page.locator('#event-unity-special-2026-12-19').is_checked(),'late URL selection replaced an explicit user choice'
+ assert page.locator('#manual-toggle').is_checked(),'late URL selection replaced an explicit manual choice'
  assert not page.locator('#event-jan-one').is_checked()
+ assert page.locator('#event-unity-special-2026-12-19').is_disabled()
  assert not errors,errors;ctx.close()
 def failed_claim_creation_has_consistent_contact_copy(browser):
  h=RegistrationHarness();h.state['claim']=True;ctx,page,errors=h.new_page(browser)
@@ -93,7 +103,7 @@ def failed_claim_creation_has_consistent_contact_copy(browser):
  assert '初参加/参加希望' in page.locator('#line-send-step').inner_text()
  assert len(h.posts)==1 and not errors
  ctx.close()
-tests=[slow_feed_shows_local_special,failed_refresh_preserves_special_input,failed_feed_preserves_manual_review,leaving_during_claim_wait_does_not_restart,leaving_during_claim_crypto_does_not_restart,leaving_during_post_keeps_unknown_recovery,completed_departure_clears_private_display,local_deep_link_does_not_wait_for_feed,user_choice_wins_over_delayed_deep_link,failed_claim_creation_has_consistent_contact_copy]
+tests=[slow_feed_keeps_full_special_visible_but_unselectable,failed_refresh_keeps_full_special_unselectable,failed_feed_preserves_manual_review,leaving_during_claim_wait_does_not_restart,leaving_during_claim_crypto_does_not_restart,leaving_during_post_keeps_unknown_recovery,completed_departure_clears_private_display,full_special_deep_link_never_selects,manual_choice_wins_over_delayed_deep_link,failed_claim_creation_has_consistent_contact_copy]
 if os.environ.get('LIFECYCLE_CASE'):tests=[t for t in tests if t.__name__==os.environ['LIFECYCLE_CASE']]
 failures=[]
 with sync_playwright() as p:
