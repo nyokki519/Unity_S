@@ -255,3 +255,11 @@ footer a { display: inline-flex; align-items: center; min-height: 44px; color: v
 
 /* Closed, full and cancelled events share the requested capacity label. */
 .fee-value.fee-unavailable { color: var(--error); font-weight: 750; }
+
+/* December special event is visible for reference but closed to new applications. */
+.event-option-full { cursor: not-allowed; }
+.event-option-full > input { cursor: not-allowed; }
+.event-option-full .registration-price .fee-value,
+.event-option-full .registration-price .fee-amount { color: #c62828; font-weight: 800; }
+.special-full-badge { display: inline-flex; align-items: center; width: fit-content; margin: 7px 0 2px; padding: 4px 10px; border: 1px solid #c62828; border-radius: 999px; color: #c62828; background: #fff3f2; font-size: 12px; font-weight: 800; letter-spacing: .04em; }
+.event-option-full:has(input:disabled) { opacity: .88; }
