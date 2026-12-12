@@ -447,7 +447,7 @@
       }
     }
     if (initialSelection && requestedId && !$("manual-toggle").checked) {
-      const candidate = events.find(e => e.id === requestedId || e.aliases.includes(requestedId));
+      const candidate = events.find(e => !e.special && (e.id === requestedId || e.aliases.includes(requestedId)));
       if (candidate) {
         selectedId = candidate.id; selectedSnapshot = signature(candidate); initialSelection = false;
       } else if (!provisional) note = "指定されたイベントは選択できません。一覧から選ぶか自由入力をご利用ください。";
@@ -710,7 +710,7 @@
     $("review-button").disabled = true;
     $("send-button").disabled = true;
   }
-  const localRequested = events.find(e => e.id === requestedId || e.aliases.includes(requestedId));
+  const localRequested = events.find(e => !e.special && (e.id === requestedId || e.aliases.includes(requestedId)));
   if (localRequested) {
     selectedId = localRequested.id;
     selectedSnapshot = signature(localRequested);
