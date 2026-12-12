@@ -93,7 +93,7 @@
   function withSpecialEvents(events, now = new Date()) {
     const today = japanDate(now);
     const rest = events.filter(e => e.id !== specialEvent.id);
-    return today >= "2026-11-23" && Date.parse(specialEvent.startsAt) > now.getTime()
+    return today >= "2026-11-23" && today <= "2026-12-31"
       ? [{ ...specialEvent, aliases: [] }, ...rest] : rest;
   }
   function normalizeFeed(payload, now = new Date()) {
@@ -227,7 +227,8 @@
       typeof data.event.id !== "string" ||
       !clean(data.event.title, 300) ||
       !Number.isFinite(Date.parse(data.event.startsAt)) ||
-      Date.parse(data.event.startsAt) <= now.getTime()
+      Date.parse(data.event.startsAt) <= now.getTime() ||
+      data.event.special === true
     )
       errors.event = "参加するイベントを選んでください。";
     if (
