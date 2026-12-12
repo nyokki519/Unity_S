@@ -262,4 +262,12 @@ footer a { display: inline-flex; align-items: center; min-height: 44px; color: v
 .event-option-full .registration-price .fee-value,
 .event-option-full .registration-price .fee-amount { color: #c62828; font-weight: 800; }
 .special-full-badge { display: inline-flex; align-items: center; width: fit-content; margin: 7px 0 2px; padding: 4px 10px; border: 1px solid #c62828; border-radius: 999px; color: #c62828; background: #fff3f2; font-size: 12px; font-weight: 800; letter-spacing: .04em; }
-.event-option-full:has(input:disabled) { opacity: .88; }
+.event-option-full {
+  border-color: #c62828;
+  background: linear-gradient(135deg,#fff0ef,#fffafa 68%,#fff4f2);
+  box-shadow: inset 0 0 0 2px #c6282818;
+}
+.event-option-full .event-content > strong { color: #a51f1f; }
+.event-option-full .event-registration-info,
+.event-option-full .registration-area { color: #8f3434; }
+.event-option-full:has(input:disabled) { opacity: 1; }
