@@ -44,7 +44,7 @@ def legacy_fallback_and_unknown(browser):
   assert '/api/public/registration-events' in h.feed_paths,'catalog failure did not fall back to legacy'
   card=page.locator('label:has(#event-dec-one)');assert '未確定' in card.inner_text()
   party=page.locator('label:has(#event-unity-new-year-2027-01-24)')
-  assert '新年会🎍' in party.inner_text() and '4,000円' in party.inner_text() and not party.locator('input').is_disabled(),'pinned New Year event must remain available when catalog metadata is unknown'
+  assert '新年会🎍' in party.inner_text() and '別途ご案内' in party.inner_text() and not party.locator('input').is_disabled(),'pinned New Year event must remain available when catalog metadata is unknown'
   enter_review(page);assert 'LINE割' in page.locator('#review-summary').inner_text() and '未確定' in page.locator('#review-summary').inner_text()
   assert not errors,errors;ctx.close()
 def multi_age_and_manual(browser):
