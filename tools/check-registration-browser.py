@@ -44,7 +44,7 @@ with sync_playwright() as p:
     page.clock.install(time=__import__('datetime').datetime(2026,10,11,tzinfo=__import__('datetime').timezone.utc))
     state['events'].append(dict(EVENT,id='duplicate'))
     page.goto('https://nyokki519.github.io/Unity_S/?event_id=duplicate');page.wait_for_timeout(300)
-    assert page.locator('#event-list input[type=radio]').count()==2, 'duplicate event option remains'
+    assert page.locator('#event-list input[type=radio]').count()==3, 'duplicate event option remains or pinned New Year event is missing'
     assert page.locator('#event-one').is_checked(), 'duplicate ID deep-link no longer selects its event'
     state['events'].pop()
     state['events'][1]['title']='交流会 <script>unsafe</script>'
@@ -185,27 +185,48 @@ with sync_playwright() as p:
     assert not errors,errors
     nojs=browser.new_context(java_script_enabled=False,viewport={'width':390,'height':844});nojs.route('**/*',route)
     fallback=nojs.new_page();fallback.goto('https://nyokki519.github.io/Unity_S/');assert not fallback.locator('#form').is_visible();assert fallback.locator('noscript a[href*=viewform]').is_visible();assert '初参加/参加希望' in fallback.locator('body noscript').inner_text();nojs.close()
-    state.update(months=['2026-11','2026-12','2027-01'],events=[dict(EVENT,id='ordinary',startsAt='2026-12-01T05:00:00Z'),dict(EVENT,id='january',startsAt='2027-01-15T05:00:00Z')],failure=False,ready=True,metadata=True,claim=False)
-    special_context=browser.new_context(viewport={'width':390,'height':844});special_context.route('**/*',route)
-    special_page=special_context.new_page();special_page.clock.install(time=__import__('datetime').datetime(2026,11,23,tzinfo=__import__('datetime').timezone.utc))
-    special_page.goto('https://nyokki519.github.io/Unity_S/');special_page.wait_for_timeout(300)
-    assert special_page.locator('#event-list input').first.get_attribute('value')=='unity-special-2026-12-19'
-    assert special_page.locator('#event-january').is_visible()
-    assert '翌々月' in special_page.locator('#feed-label').inner_text()
-    assert special_page.locator('.special-event-badge').inner_text()=='12/19 Unity SPECIAL EVENT'
+    state.update(months=['2026-11','2026-12','2027-01'],events=[
+        dict(EVENT,id='ordinary',startsAt='2026-12-01T05:00:00Z'),
+        dict(EVENT,id='january',startsAt='2027-01-15T05:00:00Z'),
+        dict(EVENT,id='jan24-darts',title='1月24日ダーツ交流会',startsAt='2027-01-24T04:00:00Z')
+    ],failure=False,ready=True,metadata=True,claim=False)
+    newyear_context=browser.new_context(viewport={'width':390,'height':844});newyear_context.route('**/*',route)
+    newyear_page=newyear_context.new_page();newyear_page.clock.install(time=__import__('datetime').datetime(2026,11,23,tzinfo=__import__('datetime').timezone.utc))
+    newyear_page.goto('https://nyokki519.github.io/Unity_S/');newyear_page.wait_for_timeout(300)
+    party_id='unity-new-year-2027-01-24'
+    party=newyear_page.locator('#event-'+party_id)
+    assert party.is_visible(), 'January 24 New Year party missing'
+    assert not party.is_disabled(), 'New Year party must be selectable'
+    assert '新年会🎍' in newyear_page.locator('#event-list').inner_text()
+    assert '4,000円' in newyear_page.locator('#event-'+party_id).locator('xpath=..').inner_text()
+    assert newyear_page.locator('#event-jan24-darts').is_visible(), 'same-day public event must remain selectable'
+    assert not newyear_page.locator('#event-jan24-darts').is_disabled()
+    assert '翌々月' in newyear_page.locator('#feed-label').inner_text()
     for width in [360,390,768,1440]:
-        special_page.set_viewport_size({'width':width,'height':900})
-        assert special_page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-        special_page.screenshot(path=str(OUT/f'11-special-{width}.png'),full_page=True)
-    special_radio=special_page.locator('#event-unity-special-2026-12-19')
-    assert special_radio.is_disabled(), 'full special event must not be selectable'
-    assert special_page.locator('.special-full-badge').inner_text()=='満枠'
+        newyear_page.set_viewport_size({'width':width,'height':900})
+        assert newyear_page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        newyear_page.screenshot(path=str(OUT/f'11-new-year-{width}.png'),full_page=True)
+    party.check()
+    newyear_page.locator('#to-details').click()
+    newyear_page.locator('#name').fill('Synthetic New Year')
+    newyear_page.locator('#experience-returning').check()
+    newyear_page.locator('#review-button').click()
+    assert '参加費' in newyear_page.locator('#review-summary').inner_text()
+    assert '4,000円' in newyear_page.locator('#review-summary').inner_text()
     before=len(posts)
-    assert special_page.locator('#to-details').is_disabled() or not special_radio.is_checked()
-    assert len(posts)==before, 'full special event must not submit'
-    state['failure']=True;special_page.goto('https://nyokki519.github.io/Unity_S/');special_page.wait_for_timeout(300)
-    assert special_page.locator('#event-list input').count()==1
-    assert special_page.locator('#event-unity-special-2026-12-19').is_visible()
-    special_context.close()
+    newyear_page.clock.fast_forward(301000)
+    newyear_page.locator('#send-button').click();newyear_page.locator('#result').wait_for()
+    assert len(posts)==before+1
+    assert posts[-1]['entry.1834327533']==['新年会🎍']
+    assert posts[-1]['entry.2119680669']==['2027-01-24']
+    assert posts[-1]['entry.603909823']==[party_id]
+    assert posts[-1]['entry.1146545082']==['公開イベント']
+    assert 'entry.8001' not in posts[-1]
+    state['failure']=True;newyear_page.goto('https://nyokki519.github.io/Unity_S/');newyear_page.wait_for_timeout(300)
+    assert newyear_page.locator('#event-list input').count()==1
+    assert newyear_page.locator('#event-'+party_id).is_visible()
+    assert not newyear_page.locator('#event-'+party_id).is_disabled(), 'feed failure must not mark the pinned New Year event full'
+    assert '4,000円' in newyear_page.locator('#event-list').inner_text()
+    newyear_context.close()
     browser.close()
 print('PASS event/manual selection, first-time LINE guide/copy and returning unchanged, review/edit, no-PII tracking, one send, unknown outcome, configuration gate and legacy three-entry compatibility, 4 widths and refresh preservation')

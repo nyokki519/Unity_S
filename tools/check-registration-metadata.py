@@ -23,14 +23,28 @@ def changes_require_reselection(browser):
  h=RegistrationHarness();h.state['events'][0]['registrationDetails']=detail();ctx,page,errors=h.new_page(browser)
  page.locator('#event-dec-one').check();h.state['events'][0]['registrationDetails']=detail(checked='2026-12-02T09:01:00Z');page.locator('#refresh-events').click();page.wait_for_timeout(100);assert page.locator('#event-dec-one').is_checked(),'verification timestamp alone clears selection'
  h.state['events'][0]['registrationDetails']=detail(amount=1500);page.locator('#refresh-events').click();page.wait_for_timeout(100);assert not page.locator('#event-dec-one').is_checked(),'changed fee kept an accepted selection'
- assert 'もう一度' in page.locator('#feed-status').inner_text();assert not errors,errors;ctx.close()
+ assert 'もう一度' in page.locator('#feed-status').inner_text()
+ h.state['events'][0]['registrationDetails']={**detail(amount=1500),'unavailable':True};page.locator('#refresh-events').click();page.wait_for_timeout(100)
+ assert page.locator('#event-dec-one').is_disabled(),'newly full event remained selectable after refresh'
+ assert '満席' in page.locator('label:has(#event-dec-one)').inner_text()
+ assert not errors,errors;ctx.close()
+def unavailable_events_are_not_selectable(browser):
+ h=RegistrationHarness();h.state['events'][0]['registrationDetails']={**detail(),'unavailable':True}
+ ctx,page,errors=h.new_page(browser,url='https://nyokki519.github.io/Unity_S/?event_id=dec-one')
+ full=page.locator('#event-dec-one')
+ assert full.is_disabled(),'event marked unavailable by the feed must be disabled'
+ assert not full.is_checked(),'deep link must not select an unavailable event'
+ assert '満席' in page.locator('label:has(#event-dec-one)').inner_text()
+ page.locator('#to-details').click()
+ assert page.locator('#details').is_hidden() and page.locator('#error-event').inner_text(),'an unavailable event must not advance to details'
+ assert not errors,errors;ctx.close()
 def legacy_fallback_and_unknown(browser):
  for failure in ['http','invalid']:
   h=RegistrationHarness();h.state['catalog_failure']=failure;ctx,page,errors=h.new_page(browser)
   assert '/api/public/registration-events' in h.feed_paths,'catalog failure did not fall back to legacy'
   card=page.locator('label:has(#event-dec-one)');assert '未確定' in card.inner_text()
-  special=page.locator('label:has(#event-unity-special-2026-12-19)')
-  assert '満枠' in special.inner_text() and special.locator('input').is_disabled(),'full special event must show its unavailable state even when catalog metadata is unknown'
+  party=page.locator('label:has(#event-unity-new-year-2027-01-24)')
+  assert '新年会🎍' in party.inner_text() and '4,000円' in party.inner_text() and not party.locator('input').is_disabled(),'pinned New Year event must remain available when catalog metadata is unknown'
   enter_review(page);assert 'LINE割' in page.locator('#review-summary').inner_text() and '未確定' in page.locator('#review-summary').inner_text()
   assert not errors,errors;ctx.close()
 def multi_age_and_manual(browser):
@@ -74,7 +88,7 @@ def manual_date_fits_mobile_and_venue_notice_is_below_area(browser):
 failures=[]
 with sync_playwright() as p:
  browser=launch_browser(p)
- for test in [visible_every_step,changes_require_reselection,legacy_fallback_and_unknown,multi_age_and_manual,stale_review_cannot_send_old_terms,stale_details_shows_visible_refresh_feedback,manual_date_fits_mobile_and_venue_notice_is_below_area]:
+ for test in [visible_every_step,changes_require_reselection,unavailable_events_are_not_selectable,legacy_fallback_and_unknown,multi_age_and_manual,stale_review_cannot_send_old_terms,stale_details_shows_visible_refresh_feedback,manual_date_fits_mobile_and_venue_notice_is_below_area]:
   try:test(browser);print('PASS',test.__name__)
   except AssertionError as e:failures.append((test.__name__,str(e)));print('FAIL',test.__name__,str(e))
  browser.close()

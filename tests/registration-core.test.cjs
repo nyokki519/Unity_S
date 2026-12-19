@@ -1,7 +1,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const core = require("../registration-core.js");
-const now = new Date("2026-10-31T14:30:00Z");
+const now = new Date("2026-10-31T12:00:00Z");
 const event = {
   id: "one",
   title: "交流会",
@@ -42,6 +42,17 @@ test("JST date and next-month boundaries are independent of host timezone", () =
     "2027-03",
   ]);
   assert.equal(core.normalizeFeed(feed, now).events[0].date, "2026-11-01");
+});
+test("published event feed closes exactly two hours before the start", () => {
+  const cutoff = now.getTime() + 2 * 60 * 60 * 1000;
+  const justBefore = {...event,id:"just-before-cutoff",startsAt:new Date(cutoff + 1).toISOString()};
+  const atCutoff = {...event,id:"at-cutoff",startsAt:new Date(cutoff).toISOString()};
+  const afterCutoff = {...event,id:"after-cutoff",startsAt:new Date(cutoff - 1).toISOString()};
+  const result = core.normalizeFeed({...feed,events:[justBefore,atCutoff,afterCutoff]},now);
+  assert.deepEqual(result.events.map(e=>e.id),["just-before-cutoff"]);
+  assert.deepEqual(core.validateRegistration({...input,event:justBefore},now),{});
+  assert.match(core.validateRegistration({...input,event:atCutoff},now).event,/2時間前/);
+  assert.match(core.validateRegistration({...input,event:afterCutoff},now).event,/2時間前/);
 });
 test("feed excludes started and malformed schedules and projects only public fields", () => {
   const r = core.normalizeFeed(
@@ -187,17 +198,35 @@ test("payload never submits email; verified metadata and manual identity are pre
   assert.equal(manual.get("entry.7"), "自由入力");
 });
 
-test('December special party remains visible through December and is hidden from January', () => {
-  const date = new Date('2026-11-23T00:00:00Z');
-  const special = core.withSpecialEvents([event], date)[0];
-  assert.equal(special.title, 'クリスマス🤶＆大忘年会 欲張りparty🎉');
-  assert.equal(special.startsAt, '2026-12-19T19:30:00+09:00');
-  assert.equal(core.withSpecialEvents([event, special], date).length, 2);
-  assert.equal(core.withSpecialEvents([], new Date('2026-12-19T19:30:00+09:00')).length, 1);
-  assert.equal(core.withSpecialEvents([], new Date('2026-12-31T23:59:59+09:00')).length, 1);
-  assert.equal(core.withSpecialEvents([], new Date('2027-01-01T00:00:00+09:00')).length, 0);
-  assert.ok(core.validateRegistration({...input,event:special}, date).event);
-  assert.throws(() => core.buildPayload({...input,event:special}, config, date));
+test('January New Year party is selectable, priced, and expires after its start time', () => {
+  const before = new Date('2026-12-19T15:00:00Z');
+  const party = core.withSpecialEvents([event], before).find(e => e.id === 'unity-new-year-2027-01-24');
+  assert.ok(party);
+  assert.equal(party.title, '新年会🎍');
+  assert.equal(party.date, '2027-01-24');
+  assert.equal(party.startsAt, '2027-01-24T19:30:00+09:00');
+  assert.equal(party.special, false);
+  assert.equal(party.local, true);
+  assert.equal(core.registrationInfo(party).price, '4,000円');
+  assert.equal(party.registrationDetails.checkedAt, undefined, 'static price must not inherit a stale catalog timestamp');
+  assert.deepEqual(core.validateRegistration({...input,event:party}, before), {});
+  assert.equal(core.buildPayload({...input,event:party}, config, before).get('entry.1'), '新年会🎍');
+  assert.equal(core.buildPayload({...input,event:party}, config, before).get('entry.2'), '2027-01-24');
+  assert.equal(core.withSpecialEvents([event, party], before).filter(e => e.id === party.id).length, 1);
+  const nextMorning = {...event,id:'jan25-early',date:'2027-01-25',startsAt:'2027-01-24T15:00:00Z'};
+  assert.deepEqual(core.withSpecialEvents([nextMorning], before).map(e => e.id), [party.id,'jan25-early']);
+  assert.equal(core.withSpecialEvents([], new Date('2027-01-24T17:29:59.999+09:00')).length, 1);
+  assert.equal(core.withSpecialEvents([], new Date('2027-01-24T17:30:00+09:00')).length, 0);
+  assert.equal(core.withSpecialEvents([], new Date('2027-01-24T19:31:00+09:00')).length, 0);
+});
+
+test('pinned New Year event appears in January month filters without blocking other same-day events', () => {
+  const party = core.withSpecialEvents([], new Date('2026-12-20T00:00:00+09:00'))[0];
+  const sameDay = {...event,id:'jan24-darts',title:'ダーツ交流会',date:'2027-01-24',startsAt:'2027-01-24T13:00:00+09:00'};
+  const choices = [sameDay, party];
+  assert.deepEqual(core.eventMonths(choices), ['2027-01']);
+  assert.deepEqual(core.filterEventsByMonth(choices,'2027-01').map(e=>e.id), ['jan24-darts',party.id]);
+  assert.equal(core.filterEventsByMonth(choices,'2027-02').length, 0);
 });
 
 test('January choices are accepted in a three-month feed with legacy two-month compatibility', () => {
@@ -209,23 +238,23 @@ test('January choices are accepted in a three-month feed with legacy two-month c
  assert.deepEqual(core.normalizeFeed({...feed,months:['2026-11','2026-12'],events:[jan]},date).events,[]);
 });
 
-test('event month choices are ordered, unique and exclude the pinned special card', () => {
-  const special=core.withSpecialEvents([],new Date('2026-12-02T00:00:00Z'))[0];
+test('event month choices include the New Year party and remain ordered and unique', () => {
+  const party=core.withSpecialEvents([],new Date('2026-12-02T00:00:00Z'))[0];
   const december={...event,id:'dec',date:'2026-12-06',startsAt:'2026-12-06T13:00:00+09:00'};
   const january={...event,id:'jan',date:'2027-01-03',startsAt:'2027-01-03T13:00:00+09:00'};
-  assert.deepEqual(core.eventMonths([special,january,december,{...december,id:'dec-two'}]),['2026-12','2027-01']);
-  assert.deepEqual(core.eventMonths([special]),[]);
+  assert.deepEqual(core.eventMonths([party,january,december,{...december,id:'dec-two'}]),['2026-12','2027-01']);
+  assert.deepEqual(core.eventMonths([party]),['2027-01']);
   assert.deepEqual(core.eventMonths([]),[]);
 });
-test('month filtering keeps the special event pinned without mutating or changing selection data', () => {
-  const special=core.withSpecialEvents([],new Date('2026-12-02T00:00:00Z'))[0];
+test('month filtering shows the New Year party only in January without mutating selection data', () => {
+  const party=core.withSpecialEvents([],new Date('2026-12-02T00:00:00Z'))[0];
   const december={...event,id:'dec',date:'2026-12-06',startsAt:'2026-12-06T13:00:00+09:00'};
   const january={...event,id:'jan',date:'2027-01-03',startsAt:'2027-01-03T13:00:00+09:00'};
-  const events=[special,december,january];
-  assert.deepEqual(core.filterEventsByMonth(events,'2027-01').map(e=>e.id),[special.id,'jan']);
-  assert.deepEqual(core.filterEventsByMonth(events,'2027-02').map(e=>e.id),[special.id]);
+  const events=[december,january,party];
+  assert.deepEqual(core.filterEventsByMonth(events,'2027-01').map(e=>e.id),['jan',party.id]);
+  assert.deepEqual(core.filterEventsByMonth(events,'2027-02'),[]);
   assert.deepEqual(core.filterEventsByMonth(events,'').map(e=>e.id),events.map(e=>e.id));
-  assert.equal(core.filterEventsByMonth(events,'2027-01')[1],january);
+  assert.equal(core.filterEventsByMonth(events,'2027-01')[1],party);
   assert.equal(events.length,3);
 });
 
@@ -261,6 +290,12 @@ test('a single age-specific early price keeps its eligibility visible',()=>{
  assert.equal(core.registrationInfo({registrationDetails:{station:'品川',prices:[{label:'30代 早割チケット',amount:4200}]}}).price,'30代 4,200円');
 });
 
+test('events marked unavailable cannot be selected or submitted', () => {
+ const full={...event,registrationDetails:{unavailable:true}};
+ assert.ok(core.validateRegistration({...input,event:full},now).event);
+ assert.throws(()=>core.buildPayload({...input,event:full},config,now));
+ assert.equal(core.registrationInfo(full).price,'満席');
+});
 test('unavailable metadata hides even valid amounts and changes the selection signature',()=>{
  const now=new Date('2026-12-02T09:00:00Z');
  const details={station:'品川',currency:'JPY',basis:'early_bird_base_fee',checkedAt:now.toISOString(),prices:[{label:'早割',amount:1800}]};

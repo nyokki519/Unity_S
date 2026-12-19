@@ -13,6 +13,7 @@
     "eventId",
     "mode",
   ];
+  const registrationLeadMs = 2 * 60 * 60 * 1000;
   const dateFormatter = new Intl.DateTimeFormat("sv-SE", {
     timeZone: "Asia/Tokyo",
     year: "numeric",
@@ -81,20 +82,34 @@
   }
   function eventSignature(event) {
     return JSON.stringify([event.id,event.title,event.startsAt,event.endsAt,event.location,
-      event.registrationDetails?.station || null,event.registrationDetails?.prices || null,event.registrationDetails?.unavailable === true]);
+      event.registrationDetails?.station || null,event.registrationDetails?.prices || null,event.registrationDetails?.unavailable === true,event.priceLabel || null]);
   }
-  const specialEvent = {
-    id: "unity-special-2026-12-19",
-    title: "クリスマス🤶＆大忘年会 欲張りparty🎉",
-    date: "2026-12-19", startsAt: "2026-12-19T19:30:00+09:00", endsAt: null,
-    location: null, category: "特別イベント", url: null,
-    special: true, aliases: [],
+  // One-off event maintained separately from the Tunagate public-event feed.
+  // Keep this as a normal selectable event; capacity is not hard-coded in the UI.
+  const pinnedEvent = {
+    id: "unity-new-year-2027-01-24",
+    title: "新年会🎍",
+    date: "2027-01-24",
+    startsAt: "2027-01-24T19:30:00+09:00",
+    endsAt: "2027-01-24T22:30:00+09:00",
+    location: null,
+    category: "特別イベント",
+    url: null,
+    special: false,
+    local: true,
+    priceLabel: "参加費",
+    aliases: [],
+    registrationDetails: {
+      station: null,
+      prices: [{ label: "", amount: 4000 }],
+    },
   };
   function withSpecialEvents(events, now = new Date()) {
-    const today = japanDate(now);
-    const rest = events.filter(e => e.id !== specialEvent.id);
-    return today >= "2026-11-23" && today <= "2026-12-31"
-      ? [{ ...specialEvent, aliases: [] }, ...rest] : rest;
+    const rest = events.filter(e => e.id !== pinnedEvent.id);
+    if (Date.parse(pinnedEvent.startsAt) - registrationLeadMs <= now.getTime()) return rest;
+    return [...rest, { ...pinnedEvent, aliases: [] }].sort(
+      (a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt) || a.id.localeCompare(b.id),
+    );
   }
   function normalizeFeed(payload, now = new Date()) {
     const months = japanMonths(now);
@@ -133,7 +148,7 @@
       )
         continue;
       const instant = Date.parse(row.startsAt);
-      if (!Number.isFinite(instant) || instant <= now.getTime()) continue;
+      if (!Number.isFinite(instant) || instant - registrationLeadMs <= now.getTime()) continue;
       const date = japanDate(instant);
       if (
         !(scope === "monthly" ? [months[0]] : payload.months).includes(date.slice(0, 7))
@@ -216,6 +231,8 @@
   }
   function validateRegistration(data, now = new Date()) {
     const errors = {};
+    const eventStart = Date.parse(data.event?.startsAt || "");
+    const eventClosed = Number.isFinite(eventStart) && eventStart - registrationLeadMs <= now.getTime();
     if (data.mode === "manual") {
       if (!clean(data.eventName, 300))
         errors.eventName = "イベント名を入力してください。";
@@ -227,10 +244,15 @@
       typeof data.event.id !== "string" ||
       !clean(data.event.title, 300) ||
       !Number.isFinite(Date.parse(data.event.startsAt)) ||
-      Date.parse(data.event.startsAt) <= now.getTime() ||
-      data.event.special === true
+      eventClosed ||
+      data.event.special === true ||
+      data.event.registrationDetails?.unavailable === true
     )
-      errors.event = "参加するイベントを選んでください。";
+      errors.event = data.event?.registrationDetails?.unavailable === true
+        ? "このイベントは満席です。別のイベントを選択してください。"
+        : eventClosed
+          ? "申込受付は開催2時間前に終了しています。"
+          : "参加するイベントを選んでください。";
     if (
       !clean(data.name, 100) ||
       typeof data.name !== "string" ||
