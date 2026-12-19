@@ -13,13 +13,16 @@ with sync_playwright() as p:
  page.clock.install(time=datetime(2026,12,2,9,0,tzinfo=timezone.utc))
  page.goto(ORIGIN);page.wait_for_timeout(250)
  assert page.locator('#month-filters').count()==1,'month filter controls are missing'
- assert page.locator('#event-list input').count()==6
- assert page.locator('#event-list input').first.get_attribute('value')=='dec-one'
+ assert page.locator('#event-list input').count()==7
+ assert page.locator('#event-list input').first.get_attribute('value')=='unity-new-year-2027-01-24'
+ party_card=page.locator('label:has(#event-unity-new-year-2027-01-24)')
+ assert party_card.has_class('event-option-special')
+ assert party_card.locator('.special-event-badge').inner_text()=='UNITY SPECIAL EVENT'
  page.locator('#event-dec-one').check()
  january=page.locator('#month-filters button[data-month="2027-01"]');january.click()
  assert january.get_attribute('aria-pressed')=='true'
  assert page.evaluate('document.activeElement.dataset.month')=='2027-01','filter click lost focus'
- assert page.locator('#event-list input').count()==3
+ assert page.locator('#event-list input').count()==4
  assert page.locator('#event-dec-one').count()==0
  assert '初参加歓迎のカフェ交流会' in page.locator('#selection-status').inner_text()
  assert page.locator('#show-selected-month').is_visible()
