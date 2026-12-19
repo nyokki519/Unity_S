@@ -96,6 +96,7 @@
     category: "特別イベント",
     url: null,
     special: false,
+    local: true,
     priceLabel: "参加費",
     aliases: [],
     registrationDetails: {
