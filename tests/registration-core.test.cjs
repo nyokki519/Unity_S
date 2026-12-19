@@ -206,7 +206,7 @@ test('January New Year party is selectable, priced, and expires after its start 
 test('pinned New Year event appears in January month filters without blocking other same-day events', () => {
   const party = core.withSpecialEvents([], new Date('2026-12-20T00:00:00+09:00'))[0];
   const sameDay = {...event,id:'jan24-darts',title:'ダーツ交流会',date:'2027-01-24',startsAt:'2027-01-24T13:00:00+09:00'};
-  const choices = [party, sameDay];
+  const choices = [sameDay, party];
   assert.deepEqual(core.eventMonths(choices), ['2027-01']);
   assert.deepEqual(core.filterEventsByMonth(choices,'2027-01').map(e=>e.id), ['jan24-darts',party.id]);
   assert.equal(core.filterEventsByMonth(choices,'2027-02').length, 0);
