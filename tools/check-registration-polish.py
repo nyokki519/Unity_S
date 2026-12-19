@@ -93,7 +93,7 @@ def full_status_disables_selection_and_replaces_money(browser):
   h=harness();h.state['events'][0]['registrationDetails']['unavailable']=True
   ctx,page,errors=h.new_page(browser,width=width,height=900)
   card=page.locator('label:has(#event-dec-one)');status=card.locator('.fee-unavailable')
-  assert status.inner_text()=='満席' and status.evaluate('el=>getComputedStyle(el).color')=='rgb(161, 53, 53)'
+  assert status.inner_text()=='満席' and status.evaluate('el=>getComputedStyle(el).color')=='rgb(198, 40, 40)'
   assert not card.locator('.fee-amount').count() and 'LINE割' not in card.inner_text()
   assert card.locator('input').is_disabled(),'an unavailable event must not be selectable'
   assert not card.locator('input').is_checked()
