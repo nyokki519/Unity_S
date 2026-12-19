@@ -84,16 +84,16 @@
       event.registrationDetails?.station || null,event.registrationDetails?.prices || null,event.registrationDetails?.unavailable === true]);
   }
   const specialEvent = {
-    id: "unity-special-2026-12-19",
-    title: "クリスマス🤶＆大忘年会 欲張りparty🎉",
-    date: "2026-12-19", startsAt: "2026-12-19T19:30:00+09:00", endsAt: null,
-    location: null, category: "特別イベント", url: null,
+    id: "unity-special-2027-01-24",
+    title: "新年会🎍",
+    date: "2027-01-24", startsAt: "2027-01-24T23:59:00+09:00", endsAt: null,
+    location: null, category: "新年会", url: null,
     special: true, aliases: [],
   };
   function withSpecialEvents(events, now = new Date()) {
     const today = japanDate(now);
-    const rest = events.filter(e => e.id !== specialEvent.id);
-    return today >= "2026-11-23" && today <= "2026-12-31"
+    const rest = events.filter(e => e.id !== specialEvent.id && e.id !== "unity-special-2026-12-19");
+    return today >= "2026-12-20" && today <= specialEvent.date
       ? [{ ...specialEvent, aliases: [] }, ...rest] : rest;
   }
   function normalizeFeed(payload, now = new Date()) {
@@ -227,8 +227,9 @@
       typeof data.event.id !== "string" ||
       !clean(data.event.title, 300) ||
       !Number.isFinite(Date.parse(data.event.startsAt)) ||
-      Date.parse(data.event.startsAt) <= now.getTime() ||
-      data.event.special === true
+      (data.event.special === true
+        ? data.event.date < japanDate(now)
+        : Date.parse(data.event.startsAt) <= now.getTime())
     )
       errors.event = "参加するイベントを選んでください。";
     if (
