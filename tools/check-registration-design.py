@@ -16,7 +16,7 @@ with sync_playwright() as p:
  assert page.locator('#event-list input').count()==6
  assert page.locator('#event-list input').first.get_attribute('value')=='unity-new-year-2027-01-24'
  party_card=page.locator('label:has(#event-unity-new-year-2027-01-24)')
- assert party_card.has_class('event-option-special')
+ assert 'event-option-special' in (party_card.get_attribute('class') or '')
  assert party_card.locator('.special-event-badge').inner_text()=='UNITY SPECIAL EVENT'
  page.locator('#event-dec-one').check()
  january=page.locator('#month-filters button[data-month="2027-01"]');january.click()
