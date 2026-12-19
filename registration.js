@@ -108,7 +108,7 @@
     return copy;
   }
   function selected() {
-    return events.find((e) => e.id === selectedId) || null;
+    return events.find((e) => e.id === selectedId && e.special !== true && e.registrationDetails?.unavailable !== true) || null;
   }
   function data() {
     return {
@@ -427,7 +427,7 @@
     if (selectedId) {
       const candidate = selected() || events.find(e => e.aliases.includes(selectedId));
       const enrich = wasProvisional && !provisional && current !== "review" && canEnrich(previous, candidate);
-      if (candidate && (signature(candidate) === selectedSnapshot || enrich)) {
+      if (candidate && candidate.special !== true && candidate.registrationDetails?.unavailable !== true && (signature(candidate) === selectedSnapshot || enrich)) {
         selectedId = candidate.id;
         selectedSnapshot = signature(candidate);
       } else {
@@ -437,7 +437,7 @@
       }
     }
     if (initialSelection && requestedId && !$("manual-toggle").checked) {
-      const candidate = events.find(e => !e.special && (e.id === requestedId || e.aliases.includes(requestedId)));
+      const candidate = events.find(e => !e.special && e.registrationDetails?.unavailable !== true && (e.id === requestedId || e.aliases.includes(requestedId)));
       if (candidate) {
         selectedId = candidate.id; selectedSnapshot = signature(candidate); initialSelection = false;
       } else if (!provisional) note = "指定されたイベントは選択できません。一覧から選ぶか自由入力をご利用ください。";
