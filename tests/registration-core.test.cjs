@@ -187,17 +187,29 @@ test("payload never submits email; verified metadata and manual identity are pre
   assert.equal(manual.get("entry.7"), "自由入力");
 });
 
-test('December special party remains visible through December and is hidden from January', () => {
-  const date = new Date('2026-11-23T00:00:00Z');
-  const special = core.withSpecialEvents([event], date)[0];
-  assert.equal(special.title, 'クリスマス🤶＆大忘年会 欲張りparty🎉');
-  assert.equal(special.startsAt, '2026-12-19T19:30:00+09:00');
-  assert.equal(core.withSpecialEvents([event, special], date).length, 2);
-  assert.equal(core.withSpecialEvents([], new Date('2026-12-19T19:30:00+09:00')).length, 1);
-  assert.equal(core.withSpecialEvents([], new Date('2026-12-31T23:59:59+09:00')).length, 1);
-  assert.equal(core.withSpecialEvents([], new Date('2027-01-01T00:00:00+09:00')).length, 0);
-  assert.ok(core.validateRegistration({...input,event:special}, date).event);
-  assert.throws(() => core.buildPayload({...input,event:special}, config, date));
+test('January New Year party is selectable, priced, and expires after its start time', () => {
+  const before = new Date('2026-12-19T15:00:00Z');
+  const party = core.withSpecialEvents([event], before).find(e => e.id === 'unity-new-year-2027-01-24');
+  assert.ok(party);
+  assert.equal(party.title, '新年会🎍');
+  assert.equal(party.date, '2027-01-24');
+  assert.equal(party.startsAt, '2027-01-24T19:30:00+09:00');
+  assert.equal(party.special, false);
+  assert.equal(core.registrationInfo(party).price, '4,000円');
+  assert.deepEqual(core.validateRegistration({...input,event:party}, before), {});
+  assert.equal(core.buildPayload({...input,event:party}, config, before).get('entry.1'), '新年会🎍');
+  assert.equal(core.buildPayload({...input,event:party}, config, before).get('entry.2'), '2027-01-24');
+  assert.equal(core.withSpecialEvents([event, party], before).filter(e => e.id === party.id).length, 1);
+  assert.equal(core.withSpecialEvents([], new Date('2027-01-24T19:31:00+09:00')).length, 0);
+});
+
+test('pinned New Year event appears in January month filters without blocking other same-day events', () => {
+  const party = core.withSpecialEvents([], new Date('2026-12-20T00:00:00+09:00'))[0];
+  const sameDay = {...event,id:'jan24-darts',title:'ダーツ交流会',date:'2027-01-24',startsAt:'2027-01-24T13:00:00+09:00'};
+  const choices = [party, sameDay];
+  assert.deepEqual(core.eventMonths(choices), ['2027-01']);
+  assert.deepEqual(core.filterEventsByMonth(choices,'2027-01').map(e=>e.id), ['jan24-darts',party.id]);
+  assert.equal(core.filterEventsByMonth(choices,'2027-02').length, 0);
 });
 
 test('January choices are accepted in a three-month feed with legacy two-month compatibility', () => {
