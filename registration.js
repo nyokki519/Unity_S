@@ -68,11 +68,10 @@
     minute: "2-digit",
     hourCycle: "h23",
   });
-  const eventDateLabel = (e) => dateFormat.format(new Date(e.startsAt)) + " · " + timeFormat.format(new Date(e.startsAt));
+  const eventDateLabel = (e) => dateFormat.format(new Date(e.startsAt)) + (e.special ? "" : " · " + timeFormat.format(new Date(e.startsAt)));
   const signature = core.eventSignature;
   const registrationDisplay = event => {
     const info = core.registrationInfo(event);
-    if (event?.special) return {area: "別途ご案内", price: "満枠"};
     if (initialDetailsPending && event) return {area: "確認中", price: "確認中"};
     return {area: info.area === "未確定" ? "別途ご案内" : info.area, price: info.price};
   };
@@ -274,8 +273,7 @@
       radio.value = event.id;
       radio.id = "event-" + event.id;
       radio.checked = event.id === selectedId;
-      radio.disabled = event.special === true;
-      if (event.special) radio.setAttribute("aria-label", "クリスマス＆大忘年会は満枠のため選択できません");
+      radio.disabled = false;
       radio.setAttribute("aria-describedby", "error-event");
       const calendar = node("span", undefined, "event-calendar");
       calendar.setAttribute("aria-hidden", "true");
@@ -283,9 +281,8 @@
       const content = node("span", undefined, "event-content");
       const titleParts = core.eventTitleParts(event.title);
       if (!event.special) radio.setAttribute("aria-label", eventDateLabel(event) + " " + event.title + " " + registrationText(event));
-      if (event.special) content.append(node("span", "12/19 Unity SPECIAL EVENT", "special-event-badge"), node("span", "満枠", "special-full-badge"));
-      else if (event.category) content.append(node("span", event.category, "event-category"));
-      content.append(node("span", eventDateLabel(event), "event-date"), node("strong", event.special ? "クリスマス🤶＆大忘年会" : titleParts.title), registrationCopy(event));
+      if (event.category) content.append(node("span", event.category, "event-category"));
+      content.append(node("span", eventDateLabel(event), "event-date"), node("strong", titleParts.title), registrationCopy(event));
       if (!event.special && titleParts.qualifiers.length) {
         const tags = node("span", undefined, "event-qualifiers");
         for (const qualifier of titleParts.qualifiers) {
@@ -293,12 +290,6 @@
           if (text) tags.append(node("span", text, "event-tag"));
         }
         if (tags.childNodes.length) content.insertBefore(tags, content.querySelector("small"));
-      }
-      if (event.special) {
-        content.querySelector(".event-date").hidden = true;
-        content.insertBefore(node("span", "欲張りparty🎉", "special-event-subtitle"), content.querySelector("small"));
-        content.querySelector("small").textContent = "12月19日(土) · 19:30〜";
-        content.append(registrationCopy(event));
       }
       if (!event.special) {
         const meta = node("span", undefined, "event-meta");
@@ -316,7 +307,6 @@
         errors({});
         updateSelection();
       });
-      if (event.special) label.setAttribute("aria-disabled", "true");
       label.append(calendar, content, radio);
       fragment.append(label);
     }
