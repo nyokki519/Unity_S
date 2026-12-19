@@ -203,7 +203,7 @@
     for (const [title, value] of rows) {
       const row = node("div");
       const description = node("dd", value || "");
-      if (title === "LINE割" || title === "募集状況") {
+      if (title === "LINE割" || title === "参加費" || title === "募集状況") {
         description.className = "summary-price";
         description.replaceChildren(priceCopy(value || ""));
       }
@@ -222,7 +222,7 @@
       const meta = node("span", undefined, "selection-meta");
       const price = node("span", undefined, "selection-price");
       const fee = registrationDisplay(choice).price;
-      if (fee !== "満席") price.append("LINE割：");
+      if (fee !== "満席") price.append(registrationDisplay(choice).priceLabel + "：");
       price.append(priceCopy(fee));
       meta.append(node("span", eventDateLabel(choice), "selection-date"), price);
       $("selection-status").append(meta, node("strong", choice.title, "selection-name"));
@@ -283,7 +283,7 @@
       const titleParts = core.eventTitleParts(event.title);
       if (event.category) content.append(node("span", event.category, "event-category"));
       content.append(node("span", eventDateLabel(event), "event-date"), node("strong", titleParts.title), registrationCopy(event));
-      if (!event.special && titleParts.qualifiers.length) {
+      if (titleParts.qualifiers.length) {
         const tags = node("span", undefined, "event-qualifiers");
         for (const qualifier of titleParts.qualifiers) {
           const text = qualifier.replace(/[🌻🌼🔰☕📚🎯🎲\uFE0F]/gu, "").trim() || qualifier;
