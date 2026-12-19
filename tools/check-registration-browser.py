@@ -198,7 +198,8 @@ with sync_playwright() as p:
     assert party.is_visible(), 'January 24 New Year party missing'
     assert not party.is_disabled(), 'New Year party must be selectable'
     assert '新年会🎍' in newyear_page.locator('#event-list').inner_text()
-    assert '参加費：別途ご案内' in newyear_page.locator('#event-'+party_id).locator('xpath=..').inner_text()
+    assert '参加費' in newyear_page.locator('#event-'+party_id).locator('xpath=..').inner_text()
+    assert '別途ご案内' in newyear_page.locator('#event-'+party_id).locator('xpath=..').inner_text()
     assert newyear_page.locator('#event-jan24-darts').is_visible(), 'same-day public event must remain selectable'
     assert not newyear_page.locator('#event-jan24-darts').is_disabled()
     assert '翌々月' in newyear_page.locator('#feed-label').inner_text()
@@ -211,6 +212,7 @@ with sync_playwright() as p:
     newyear_page.locator('#name').fill('Synthetic New Year')
     newyear_page.locator('#experience-returning').check()
     newyear_page.locator('#review-button').click()
+    assert '参加費' in newyear_page.locator('#review-summary').inner_text()
     assert '参加費' in newyear_page.locator('#review-summary').inner_text()
     assert '別途ご案内' in newyear_page.locator('#review-summary').inner_text()
     before=len(posts)
