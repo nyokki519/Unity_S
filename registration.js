@@ -147,7 +147,9 @@
     if (!all) for (const key of ["name", "experience"]) delete values[key];
     $("date").min = core.japanDate(new Date());
     if (values.event) {
-      const expired = d.event && Date.parse(d.event.startsAt) <= Date.now();
+      const expired = d.event && (d.event.special
+        ? d.event.date < core.japanDate(new Date())
+        : Date.parse(d.event.startsAt) <= Date.now());
       events = events.filter(e => Date.parse(e.startsAt) > Date.now());
       selectedId = "";
       selectedSnapshot = "";
@@ -266,7 +268,7 @@
   function renderEvents() {
     const visible = core.filterEventsByMonth(events, activeMonth), fragment = document.createDocumentFragment();
     for (const event of visible) {
-      const label = node("label", undefined, event.special ? "event-option event-option-special event-option-full" : "event-option");
+      const label = node("label", undefined, "event-option");
       const radio = node("input");
       radio.type = "radio";
       radio.name = "event-choice";
@@ -280,7 +282,7 @@
       calendar.append(node("span", Number(event.date.slice(5,7)) + "月"), node("strong", event.date.slice(8)));
       const content = node("span", undefined, "event-content");
       const titleParts = core.eventTitleParts(event.title);
-      if (!event.special) radio.setAttribute("aria-label", eventDateLabel(event) + " " + event.title + " " + registrationText(event));
+      radio.setAttribute("aria-label", eventDateLabel(event) + " " + event.title + " " + registrationText(event));
       if (event.category) content.append(node("span", event.category, "event-category"));
       content.append(node("span", eventDateLabel(event), "event-date"), node("strong", titleParts.title), registrationCopy(event));
       if (!event.special && titleParts.qualifiers.length) {
@@ -312,7 +314,7 @@
     }
     $("event-list").replaceChildren(fragment);
     const regular = visible.filter(e => !e.special).length;
-    $("filter-status").textContent = "通常" + regular + "件" + (visible.some(e => e.special) ? " · 特別枠は全月に表示" : "");
+    $("filter-status").textContent = "通常" + regular + "件" + (visible.some(e => e.special) ? " · 新年会は全月に表示" : "");
     updateSelection();
   }
   function toggleManual() {
