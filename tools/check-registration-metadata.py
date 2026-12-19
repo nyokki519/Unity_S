@@ -23,7 +23,20 @@ def changes_require_reselection(browser):
  h=RegistrationHarness();h.state['events'][0]['registrationDetails']=detail();ctx,page,errors=h.new_page(browser)
  page.locator('#event-dec-one').check();h.state['events'][0]['registrationDetails']=detail(checked='2026-12-02T09:01:00Z');page.locator('#refresh-events').click();page.wait_for_timeout(100);assert page.locator('#event-dec-one').is_checked(),'verification timestamp alone clears selection'
  h.state['events'][0]['registrationDetails']=detail(amount=1500);page.locator('#refresh-events').click();page.wait_for_timeout(100);assert not page.locator('#event-dec-one').is_checked(),'changed fee kept an accepted selection'
- assert 'もう一度' in page.locator('#feed-status').inner_text();assert not errors,errors;ctx.close()
+ assert 'もう一度' in page.locator('#feed-status').inner_text()
+ h.state['events'][0]['registrationDetails']={**detail(amount=1500),'unavailable':True};page.locator('#refresh-events').click();page.wait_for_timeout(100)
+ assert page.locator('#event-dec-one').is_disabled(),'newly full event remained selectable after refresh'
+ assert '満席' in page.locator('label:has(#event-dec-one)').inner_text()
+ assert not errors,errors;ctx.close()
+def unavailable_events_are_not_selectable(browser):
+ h=RegistrationHarness();h.state['events'][0]['registrationDetails']={**detail(),'unavailable':True}
+ ctx,page,errors=h.new_page(browser,url='https://nyokki519.github.io/Unity_S/?event_id=dec-one')
+ full=page.locator('#event-dec-one')
+ assert full.is_disabled(),'event marked unavailable by the feed must be disabled'
+ assert not full.is_checked(),'deep link must not select an unavailable event'
+ assert '満席' in page.locator('label:has(#event-dec-one)').inner_text()
+ assert page.locator('#to-details').is_disabled()
+ assert not errors,errors;ctx.close()
 def legacy_fallback_and_unknown(browser):
  for failure in ['http','invalid']:
   h=RegistrationHarness();h.state['catalog_failure']=failure;ctx,page,errors=h.new_page(browser)
@@ -74,7 +87,7 @@ def manual_date_fits_mobile_and_venue_notice_is_below_area(browser):
 failures=[]
 with sync_playwright() as p:
  browser=launch_browser(p)
- for test in [visible_every_step,changes_require_reselection,legacy_fallback_and_unknown,multi_age_and_manual,stale_review_cannot_send_old_terms,stale_details_shows_visible_refresh_feedback,manual_date_fits_mobile_and_venue_notice_is_below_area]:
+ for test in [visible_every_step,changes_require_reselection,unavailable_events_are_not_selectable,legacy_fallback_and_unknown,multi_age_and_manual,stale_review_cannot_send_old_terms,stale_details_shows_visible_refresh_feedback,manual_date_fits_mobile_and_venue_notice_is_below_area]:
   try:test(browser);print('PASS',test.__name__)
   except AssertionError as e:failures.append((test.__name__,str(e)));print('FAIL',test.__name__,str(e))
  browser.close()
