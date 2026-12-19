@@ -275,6 +275,12 @@ test('a single age-specific early price keeps its eligibility visible',()=>{
  assert.equal(core.registrationInfo({registrationDetails:{station:'品川',prices:[{label:'30代 早割チケット',amount:4200}]}}).price,'30代 4,200円');
 });
 
+test('events marked unavailable cannot be selected or submitted', () => {
+ const full={...event,registrationDetails:{unavailable:true}};
+ assert.ok(core.validateRegistration({...input,event:full},now).event);
+ assert.throws(()=>core.buildPayload({...input,event:full},config,now));
+ assert.equal(core.registrationInfo(full).price,'満席');
+});
 test('unavailable metadata hides even valid amounts and changes the selection signature',()=>{
  const now=new Date('2026-12-02T09:00:00Z');
  const details={station:'品川',currency:'JPY',basis:'early_bird_base_fee',checkedAt:now.toISOString(),prices:[{label:'早割',amount:1800}]};
