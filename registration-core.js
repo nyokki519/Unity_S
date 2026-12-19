@@ -13,6 +13,7 @@
     "eventId",
     "mode",
   ];
+  const registrationLeadMs = 2 * 60 * 60 * 1000;
   const dateFormatter = new Intl.DateTimeFormat("sv-SE", {
     timeZone: "Asia/Tokyo",
     year: "numeric",
@@ -105,7 +106,7 @@
   };
   function withSpecialEvents(events, now = new Date()) {
     const rest = events.filter(e => e.id !== pinnedEvent.id);
-    if (Date.parse(pinnedEvent.startsAt) <= now.getTime()) return rest;
+    if (Date.parse(pinnedEvent.startsAt) - registrationLeadMs <= now.getTime()) return rest;
     return [...rest, { ...pinnedEvent, aliases: [] }].sort(
       (a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt) || a.id.localeCompare(b.id),
     );
@@ -147,7 +148,7 @@
       )
         continue;
       const instant = Date.parse(row.startsAt);
-      if (!Number.isFinite(instant) || instant <= now.getTime()) continue;
+      if (!Number.isFinite(instant) || instant - registrationLeadMs <= now.getTime()) continue;
       const date = japanDate(instant);
       if (
         !(scope === "monthly" ? [months[0]] : payload.months).includes(date.slice(0, 7))
@@ -230,6 +231,8 @@
   }
   function validateRegistration(data, now = new Date()) {
     const errors = {};
+    const eventStart = Date.parse(data.event?.startsAt || "");
+    const eventClosed = Number.isFinite(eventStart) && eventStart - registrationLeadMs <= now.getTime();
     if (data.mode === "manual") {
       if (!clean(data.eventName, 300))
         errors.eventName = "イベント名を入力してください。";
@@ -241,13 +244,15 @@
       typeof data.event.id !== "string" ||
       !clean(data.event.title, 300) ||
       !Number.isFinite(Date.parse(data.event.startsAt)) ||
-      Date.parse(data.event.startsAt) <= now.getTime() ||
+      eventClosed ||
       data.event.special === true ||
       data.event.registrationDetails?.unavailable === true
     )
       errors.event = data.event?.registrationDetails?.unavailable === true
         ? "このイベントは満席です。別のイベントを選択してください。"
-        : "参加するイベントを選んでください。";
+        : eventClosed
+          ? "申込受付は開催2時間前に終了しています。"
+          : "参加するイベントを選んでください。";
     if (
       !clean(data.name, 100) ||
       typeof data.name !== "string" ||
