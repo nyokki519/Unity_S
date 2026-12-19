@@ -242,9 +242,12 @@
       !clean(data.event.title, 300) ||
       !Number.isFinite(Date.parse(data.event.startsAt)) ||
       Date.parse(data.event.startsAt) <= now.getTime() ||
-      data.event.special === true
+      data.event.special === true ||
+      data.event.registrationDetails?.unavailable === true
     )
-      errors.event = "参加するイベントを選んでください。";
+      errors.event = data.event?.registrationDetails?.unavailable === true
+        ? "このイベントは満席です。別のイベントを選択してください。"
+        : "参加するイベントを選んでください。";
     if (
       !clean(data.name, 100) ||
       typeof data.name !== "string" ||
