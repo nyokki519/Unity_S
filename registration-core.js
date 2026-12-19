@@ -107,7 +107,7 @@
     const rest = events.filter(e => e.id !== pinnedEvent.id);
     if (Date.parse(pinnedEvent.startsAt) <= now.getTime()) return rest;
     return [...rest, { ...pinnedEvent, aliases: [] }].sort(
-      (a, b) => a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id),
+      (a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt) || a.id.localeCompare(b.id),
     );
   }
   function normalizeFeed(payload, now = new Date()) {
