@@ -206,6 +206,7 @@ test('January New Year party is selectable, priced, and expires after its start 
   assert.equal(party.date, '2027-01-24');
   assert.equal(party.startsAt, '2027-01-24T19:30:00+09:00');
   assert.equal(party.special, false);
+  assert.equal(party.pinned, true);
   assert.equal(party.local, true);
   assert.equal(core.registrationInfo(party).price, '4,000円');
   assert.equal(party.registrationDetails.checkedAt, undefined, 'static price must not inherit a stale catalog timestamp');
@@ -225,7 +226,7 @@ test('pinned New Year event appears in January month filters without blocking ot
   const sameDay = {...event,id:'jan24-darts',title:'ダーツ交流会',date:'2027-01-24',startsAt:'2027-01-24T13:00:00+09:00'};
   const choices = [sameDay, party];
   assert.deepEqual(core.eventMonths(choices), ['2027-01']);
-  assert.deepEqual(core.filterEventsByMonth(choices,'2027-01').map(e=>e.id), ['jan24-darts',party.id]);
+  assert.deepEqual(core.filterEventsByMonth(choices,'2027-01').map(e=>e.id), [party.id,'jan24-darts']);
   assert.equal(core.filterEventsByMonth(choices,'2027-02').length, 0);
 });
 
@@ -251,10 +252,10 @@ test('month filtering shows the New Year party only in January without mutating 
   const december={...event,id:'dec',date:'2026-12-06',startsAt:'2026-12-06T13:00:00+09:00'};
   const january={...event,id:'jan',date:'2027-01-03',startsAt:'2027-01-03T13:00:00+09:00'};
   const events=[december,january,party];
-  assert.deepEqual(core.filterEventsByMonth(events,'2027-01').map(e=>e.id),['jan',party.id]);
+  assert.deepEqual(core.filterEventsByMonth(events,'2027-01').map(e=>e.id),[party.id,'jan']);
   assert.deepEqual(core.filterEventsByMonth(events,'2027-02'),[]);
-  assert.deepEqual(core.filterEventsByMonth(events,'').map(e=>e.id),events.map(e=>e.id));
-  assert.equal(core.filterEventsByMonth(events,'2027-01')[1],party);
+  assert.deepEqual(core.filterEventsByMonth(events,'').map(e=>e.id),[party.id,'dec','jan']);
+  assert.equal(core.filterEventsByMonth(events,'2027-01')[0],party);
   assert.equal(events.length,3);
 });
 
