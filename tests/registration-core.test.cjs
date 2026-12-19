@@ -1,7 +1,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const core = require("../registration-core.js");
-const now = new Date("2026-10-31T14:30:00Z");
+const now = new Date("2026-10-31T12:00:00Z");
 const event = {
   id: "one",
   title: "交流会",
@@ -42,6 +42,17 @@ test("JST date and next-month boundaries are independent of host timezone", () =
     "2027-03",
   ]);
   assert.equal(core.normalizeFeed(feed, now).events[0].date, "2026-11-01");
+});
+test("published event feed closes exactly two hours before the start", () => {
+  const cutoff = now.getTime() + 2 * 60 * 60 * 1000;
+  const justBefore = {...event,id:"just-before-cutoff",startsAt:new Date(cutoff + 1).toISOString()};
+  const atCutoff = {...event,id:"at-cutoff",startsAt:new Date(cutoff).toISOString()};
+  const afterCutoff = {...event,id:"after-cutoff",startsAt:new Date(cutoff - 1).toISOString()};
+  const result = core.normalizeFeed({...feed,events:[justBefore,atCutoff,afterCutoff]},now);
+  assert.deepEqual(result.events.map(e=>e.id),["just-before-cutoff"]);
+  assert.deepEqual(core.validateRegistration({...input,event:justBefore},now),{});
+  assert.match(core.validateRegistration({...input,event:atCutoff},now).event,/2時間前/);
+  assert.match(core.validateRegistration({...input,event:afterCutoff},now).event,/2時間前/);
 });
 test("feed excludes started and malformed schedules and projects only public fields", () => {
   const r = core.normalizeFeed(
@@ -202,6 +213,8 @@ test('January New Year party is selectable, priced, and expires after its start 
   assert.equal(core.withSpecialEvents([event, party], before).filter(e => e.id === party.id).length, 1);
   const nextMorning = {...event,id:'jan25-early',date:'2027-01-25',startsAt:'2027-01-24T15:00:00Z'};
   assert.deepEqual(core.withSpecialEvents([nextMorning], before).map(e => e.id), [party.id,'jan25-early']);
+  assert.equal(core.withSpecialEvents([], new Date('2027-01-24T17:29:59.999+09:00')).length, 1);
+  assert.equal(core.withSpecialEvents([], new Date('2027-01-24T17:30:00+09:00')).length, 0);
   assert.equal(core.withSpecialEvents([], new Date('2027-01-24T19:31:00+09:00')).length, 0);
 });
 
