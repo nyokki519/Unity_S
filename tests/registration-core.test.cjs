@@ -200,6 +200,8 @@ test('January New Year party is selectable, priced, and expires after its start 
   assert.equal(core.buildPayload({...input,event:party}, config, before).get('entry.1'), '新年会🎍');
   assert.equal(core.buildPayload({...input,event:party}, config, before).get('entry.2'), '2027-01-24');
   assert.equal(core.withSpecialEvents([event, party], before).filter(e => e.id === party.id).length, 1);
+  const nextMorning = {...event,id:'jan25-early',date:'2027-01-25',startsAt:'2027-01-24T15:00:00Z'};
+  assert.deepEqual(core.withSpecialEvents([nextMorning], before).map(e => e.id), [party.id,'jan25-early']);
   assert.equal(core.withSpecialEvents([], new Date('2027-01-24T19:31:00+09:00')).length, 0);
 });
 
