@@ -214,7 +214,8 @@ with sync_playwright() as p:
     assert '参加費' in newyear_page.locator('#review-summary').inner_text()
     assert '4,000円' in newyear_page.locator('#review-summary').inner_text()
     before=len(posts)
-    newyear_page.locator('#send-button').click();newyear_page.wait_for_timeout(250)
+    newyear_page.clock.fast_forward(301000)
+    newyear_page.locator('#send-button').click();newyear_page.locator('#result').wait_for()
     assert len(posts)==before+1
     assert posts[-1]['entry.1834327533']==['新年会🎍']
     assert posts[-1]['entry.2119680669']==['2027-01-24']
