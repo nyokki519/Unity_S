@@ -46,7 +46,7 @@
     return title.trim() ? {title: title.trim(), qualifiers} : {title: original, qualifiers: []};
   }
   function eventMonths(events) {
-    return [...new Set(events.filter(e => !e.special && e.pinned !== true && validDate(e.date))
+    return [...new Set(events.filter(e => !e.special && validDate(e.date))
       .map(e => e.date.slice(0, 7)))].sort();
   }
   function filterEventsByMonth(events, month) {
