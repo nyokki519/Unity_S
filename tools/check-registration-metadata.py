@@ -35,7 +35,8 @@ def unavailable_events_are_not_selectable(browser):
  assert full.is_disabled(),'event marked unavailable by the feed must be disabled'
  assert not full.is_checked(),'deep link must not select an unavailable event'
  assert '満席' in page.locator('label:has(#event-dec-one)').inner_text()
- assert page.locator('#to-details').is_disabled()
+ page.locator('#to-details').click()
+ assert page.locator('#details').is_hidden() and page.locator('#error-event').inner_text(),'an unavailable event must not advance to details'
  assert not errors,errors;ctx.close()
 def legacy_fallback_and_unknown(browser):
  for failure in ['http','invalid']:
