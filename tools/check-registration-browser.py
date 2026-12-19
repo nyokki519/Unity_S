@@ -198,7 +198,7 @@ with sync_playwright() as p:
     assert party.is_visible(), 'January 24 New Year party missing'
     assert not party.is_disabled(), 'New Year party must be selectable'
     assert '新年会🎍' in newyear_page.locator('#event-list').inner_text()
-    assert '4,000円' in newyear_page.locator('#event-'+party_id).locator('xpath=..').inner_text()
+    assert '参加費：別途ご案内' in newyear_page.locator('#event-'+party_id).locator('xpath=..').inner_text()
     assert newyear_page.locator('#event-jan24-darts').is_visible(), 'same-day public event must remain selectable'
     assert not newyear_page.locator('#event-jan24-darts').is_disabled()
     assert '翌々月' in newyear_page.locator('#feed-label').inner_text()
