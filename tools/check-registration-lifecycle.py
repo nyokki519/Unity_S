@@ -17,7 +17,7 @@ def slow_feed_keeps_new_year_event_selectable(browser):
  assert party.count()==1,'pinned New Year event must remain visible during feed loading'
  assert not party.is_disabled(),'New Year party must not inherit the previous full state'
  assert '新年会🎍' in page.locator('#event-list').inner_text()
- assert '4,000円' in page.locator('#event-list').inner_text()
+ assert '別途ご案内' in page.locator('#event-list').inner_text()
  assert '読み込' in page.locator('#feed-status').inner_text()
  assert not party.is_checked()
  h.release_feeds();page.wait_for_timeout(100)
@@ -31,7 +31,7 @@ def failed_refresh_keeps_new_year_event_selectable(browser):
  h.state['failure']=True;h.release_feeds();page.wait_for_timeout(100)
  assert not page.locator('#event-unity-new-year-2027-01-24').is_disabled(),'feed failure must not mark New Year party full'
  assert '新年会🎍' in page.locator('#event-list').inner_text()
- assert '4,000円' in page.locator('#event-list').inner_text()
+ assert '別途ご案内' in page.locator('#event-list').inner_text()
  assert not errors,errors;ctx.close()
 def failed_feed_preserves_manual_review(browser):
  h=RegistrationHarness();h.state['feed_pending']=True;ctx,page,errors=h.new_page(browser);review(page,manual=True)

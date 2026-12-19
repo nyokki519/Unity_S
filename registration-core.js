@@ -78,12 +78,12 @@
       const qualifier = label(p.label);
       const shown = details.prices.length > 1 ? qualifier || p.label : qualifier;
       return (shown ? shown + " " : "") + yen(p.amount);
-    }).join(" ／ ") : "未確定";
+    }).join(" ／ ") : event?.pricePending === true ? "別途ご案内" : "未確定";
     return {area, price};
   }
   function eventSignature(event) {
     return JSON.stringify([event.id,event.title,event.startsAt,event.endsAt,event.location,
-      event.registrationDetails?.station || null,event.registrationDetails?.prices || null,event.registrationDetails?.unavailable === true,event.priceLabel || null,event.pinned === true]);
+      event.registrationDetails?.station || null,event.registrationDetails?.prices || null,event.registrationDetails?.unavailable === true,event.priceLabel || null,event.pricePending === true,event.pinned === true]);
   }
   // One-off event maintained separately from the Tunagate public-event feed.
   // Keep this as a normal selectable event; capacity is not hard-coded in the UI.
@@ -100,10 +100,11 @@
     pinned: true,
     local: true,
     priceLabel: "参加費",
+    pricePending: true,
     aliases: [],
     registrationDetails: {
       station: null,
-      prices: [{ label: "", amount: 4000 }],
+      prices: null,
     },
   };
   function withSpecialEvents(events, now = new Date()) {
