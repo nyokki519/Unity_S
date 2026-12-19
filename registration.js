@@ -267,15 +267,18 @@
   function renderEvents() {
     const visible = core.filterEventsByMonth(events, activeMonth), fragment = document.createDocumentFragment();
     for (const event of visible) {
-      const label = node("label", undefined, "event-option");
+      const unavailable = event.registrationDetails?.unavailable === true;
+      const label = node("label", undefined, unavailable ? "event-option event-option-full" : "event-option");
       const radio = node("input");
       radio.type = "radio";
       radio.name = "event-choice";
       radio.value = event.id;
       radio.id = "event-" + event.id;
       radio.checked = event.id === selectedId;
+      radio.disabled = unavailable;
       radio.setAttribute("aria-describedby", "error-event");
-      radio.setAttribute("aria-label", eventDateLabel(event) + " " + event.title + " " + registrationText(event));
+      radio.setAttribute("aria-label", eventDateLabel(event) + " " + event.title + " " + (unavailable ? "満席のため選択できません" : registrationText(event)));
+      if (unavailable) label.setAttribute("aria-disabled", "true");
       const calendar = node("span", undefined, "event-calendar");
       calendar.setAttribute("aria-hidden", "true");
       calendar.append(node("span", Number(event.date.slice(5,7)) + "月"), node("strong", event.date.slice(8)));
