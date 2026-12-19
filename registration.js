@@ -551,7 +551,7 @@
     const d = data();
     if (d.mode === "manual" || d.event?.special) return true;
     const checkedAt = Date.parse(d.event?.registrationDetails?.checkedAt || "");
-    const stale = Date.now() - lastFeedAt >= 300000 || (Number.isFinite(checkedAt) && Date.now() - checkedAt >= 300000);
+    const stale = d.event?.local !== true && (Date.now() - lastFeedAt >= 300000 || (Number.isFinite(checkedAt) && Date.now() - checkedAt >= 300000));
     if (busy || stale) {
       preparing = true;
       const trigger = $(panel === "details" ? "review-button" : "send-button");
