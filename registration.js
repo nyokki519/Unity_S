@@ -243,7 +243,7 @@
     if (activeMonth && !months.includes(activeMonth)) activeMonth = "";
     const fragment = document.createDocumentFragment();
     for (const month of ["", ...months]) {
-      const count = events.filter(e => !e.special && (!month || e.date.startsWith(month))).length;
+      const count = events.filter(e => !e.special && e.pinned !== true && (!month || e.date.startsWith(month))).length;
       const title = month ? Number(month.slice(5)) + "月" : "すべて";
       const button = node("button", undefined, "month-filter");
       button.append(node("span", title), node("span", String(count), "month-count"));
@@ -261,14 +261,15 @@
   $("show-selected-month").addEventListener("click", () => {
     const choice = selected();
     if (!choice) return;
-    setMonth(choice.special ? "" : choice.date.slice(0, 7));
+    setMonth(choice.special || choice.pinned ? "" : choice.date.slice(0, 7));
     document.getElementById("event-" + choice.id)?.focus();
   });
   function renderEvents() {
     const visible = core.filterEventsByMonth(events, activeMonth), fragment = document.createDocumentFragment();
     for (const event of visible) {
       const unavailable = event.registrationDetails?.unavailable === true;
-      const label = node("label", undefined, unavailable ? "event-option event-option-full" : "event-option");
+      const labelClass = event.pinned === true ? "event-option event-option-special" : "event-option";
+      const label = node("label", undefined, unavailable ? labelClass + " event-option-full" : labelClass);
       const radio = node("input");
       radio.type = "radio";
       radio.name = "event-choice";
@@ -285,7 +286,12 @@
       const content = node("span", undefined, "event-content");
       const titleParts = core.eventTitleParts(event.title);
       if (event.category) content.append(node("span", event.category, "event-category"));
-      content.append(node("span", eventDateLabel(event), "event-date"), node("strong", titleParts.title), registrationCopy(event));
+      content.append(node("span", eventDateLabel(event), "event-date"), node("strong", titleParts.title));
+      if (event.pinned === true) {
+        content.append(node("span", "UNITY SPECIAL EVENT", "special-event-badge"));
+        content.append(node("span", "新年のスタートを、Unityの仲間と。", "special-event-subtitle"));
+      }
+      content.append(registrationCopy(event));
       if (titleParts.qualifiers.length) {
         const tags = node("span", undefined, "event-qualifiers");
         for (const qualifier of titleParts.qualifiers) {

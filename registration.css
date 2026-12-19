@@ -103,7 +103,8 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .fee-value { min-width: 0; font-size: 12px; color: var(--ink); font-weight: 500; overflow-wrap: anywhere; }
 .fee-amount { display: inline-block; max-width: 100%; font-size: 14px; font-weight: 750; white-space: normal; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .venue-note { display: block; margin-top: 2px; font-size: 11px; font-weight: 400; line-height: 1.5; color: var(--muted); }
-.event-option-special { display: grid; grid-template-columns: minmax(0,1fr) 18px; align-items: start; gap: 12px; padding: 18px; border-color: #b99554; background: radial-gradient(ellipse at top right,#edd69a40,transparent 70%),linear-gradient(135deg,#fff9e9,#fffef8 65%,#f0f4eb); box-shadow: inset 0 0 0 3px #ffffffb3; }
+.event-option-special { display: grid; grid-template-columns: minmax(0,1fr) 18px; align-items: start; gap: 12px; padding: 18px; border: 1.5px solid #b99554; background: radial-gradient(ellipse at top right,#edd69a40,transparent 70%),linear-gradient(135deg,#fff9e9,#fffef8 65%,#f0f4eb); box-shadow: inset 0 0 0 3px #ffffffb3,0 5px 16px #8a6a3010; }
+.event-option-special::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: linear-gradient(90deg,#b99554,#ead9ae 48%,#b99554); pointer-events: none; }
 .event-option-special > input { position: static; margin-top: 4px; }
 .event-option-special:has(input:checked) { background: linear-gradient(135deg,#f7ebce,#fffbed 60%,#edf3e8); border-color: var(--green); box-shadow: 0 0 0 1px var(--green),inset 0 0 0 3px #ffffff9c; }
 .special-event-badge { display: inline-block; max-width: 100%; font-size: 10.5px; font-weight: 700; line-height: 1.6; letter-spacing: .025em; color: #715322; background: #f6ebcf; border: 1px solid #d9bd81; border-radius: 5px; padding: 3px 7px; margin-bottom: 10px; overflow-wrap: anywhere; }

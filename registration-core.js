@@ -51,8 +51,9 @@
   }
   function filterEventsByMonth(events, month) {
     return [
-      ...events.filter(e => e.special),
-      ...events.filter(e => !e.special && (!month || e.date?.startsWith(month + "-"))),
+      ...events.filter(e => e.pinned === true),
+      ...events.filter(e => e.pinned !== true && e.special),
+      ...events.filter(e => e.pinned !== true && !e.special && (!month || e.date?.startsWith(month + "-"))),
     ];
   }
   function registrationDetails(value, now) {
@@ -82,7 +83,7 @@
   }
   function eventSignature(event) {
     return JSON.stringify([event.id,event.title,event.startsAt,event.endsAt,event.location,
-      event.registrationDetails?.station || null,event.registrationDetails?.prices || null,event.registrationDetails?.unavailable === true,event.priceLabel || null]);
+      event.registrationDetails?.station || null,event.registrationDetails?.prices || null,event.registrationDetails?.unavailable === true,event.priceLabel || null,event.pinned === true]);
   }
   // One-off event maintained separately from the Tunagate public-event feed.
   // Keep this as a normal selectable event; capacity is not hard-coded in the UI.
@@ -96,6 +97,7 @@
     category: "特別イベント",
     url: null,
     special: false,
+    pinned: true,
     local: true,
     priceLabel: "参加費",
     aliases: [],
