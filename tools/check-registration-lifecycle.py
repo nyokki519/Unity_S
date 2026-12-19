@@ -10,26 +10,28 @@ def review(page,manual=False):
  else:page.locator('#event-dec-one').check()
  page.locator('#to-details').click();page.locator('#name').fill('Synthetic lifecycle participant');page.locator('#experience-first').check();page.locator('#review-button').click()
 def leave(page):page.evaluate("dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))")
-def slow_feed_keeps_full_special_visible_but_unselectable(browser):
+def slow_feed_keeps_new_year_event_selectable(browser):
  h=RegistrationHarness();h.state['feed_pending']=True;ctx,page,errors=h.new_page(browser)
  assert h.pending_feeds
- special=page.locator('#event-unity-special-2026-12-19')
- assert special.count()==1,'known special event is unnecessarily blocked by the remote feed'
- assert special.is_disabled(),'full special event must remain unselectable during feed loading'
- assert page.locator('.special-full-badge').inner_text()=='満枠'
+ party=page.locator('#event-unity-new-year-2027-01-24')
+ assert party.count()==1,'pinned New Year event must remain visible during feed loading'
+ assert not party.is_disabled(),'New Year party must not inherit the previous full state'
+ assert '新年会🎍' in page.locator('#event-list').inner_text()
+ assert '4,000円' in page.locator('#event-list').inner_text()
  assert '読み込' in page.locator('#feed-status').inner_text()
- assert not special.is_checked()
+ assert not party.is_checked()
  h.release_feeds();page.wait_for_timeout(100)
- assert page.locator('#event-unity-special-2026-12-19').is_disabled()
+ assert not page.locator('#event-unity-new-year-2027-01-24').is_disabled()
  assert not errors,errors;ctx.close()
-def failed_refresh_keeps_full_special_unselectable(browser):
+def failed_refresh_keeps_new_year_event_selectable(browser):
  h=RegistrationHarness();ctx,page,errors=h.new_page(browser)
  h.state['feed_pending']=True;page.locator('#refresh-events').click();page.wait_for_timeout(50)
- special=page.locator('#event-unity-special-2026-12-19')
- assert special.is_disabled(),'full special event became selectable during refresh'
+ party=page.locator('#event-unity-new-year-2027-01-24')
+ assert not party.is_disabled(),'New Year party became disabled during refresh'
  h.state['failure']=True;h.release_feeds();page.wait_for_timeout(100)
- assert page.locator('#event-unity-special-2026-12-19').is_disabled(),'feed failure must not unlock a full event'
- assert page.locator('.special-full-badge').inner_text()=='満枠'
+ assert not page.locator('#event-unity-new-year-2027-01-24').is_disabled(),'feed failure must not mark New Year party full'
+ assert '新年会🎍' in page.locator('#event-list').inner_text()
+ assert '4,000円' in page.locator('#event-list').inner_text()
  assert not errors,errors;ctx.close()
 def failed_feed_preserves_manual_review(browser):
  h=RegistrationHarness();h.state['feed_pending']=True;ctx,page,errors=h.new_page(browser);review(page,manual=True)
@@ -75,24 +77,24 @@ def completed_departure_clears_private_display(browser):
  assert '問い合わせ' in page.locator('#line-link').inner_text()
  assert len(h.posts)==1 and not errors
  page.screenshot(path=str(OUT/'departed-contact-recovery.png'),full_page=True);ctx.close()
-def full_special_deep_link_never_selects(browser):
- h=RegistrationHarness();h.state['feed_pending']=True;ctx,page,errors=h.new_page(browser,url=ORIGIN+'?event_id=unity-special-2026-12-19')
- special=page.locator('#event-unity-special-2026-12-19')
- assert special.count()==1,'local special event is blocked by the remote feed'
- assert special.is_disabled() and not special.is_checked(),'deep link must not select a full event'
+def new_year_deep_link_selects_the_available_event(browser):
+ h=RegistrationHarness();h.state['feed_pending']=True;ctx,page,errors=h.new_page(browser,url=ORIGIN+'?event_id=unity-new-year-2027-01-24')
+ party=page.locator('#event-unity-new-year-2027-01-24')
+ assert party.count()==1,'local New Year event is blocked by the remote feed'
+ assert not party.is_disabled() and party.is_checked(),'valid New Year deep link should select the available event'
  h.release_feeds();page.wait_for_timeout(80)
- assert page.locator('#event-unity-special-2026-12-19').is_disabled()
- assert not page.locator('#event-unity-special-2026-12-19').is_checked()
+ assert page.locator('#event-unity-new-year-2027-01-24').is_checked()
+ assert not page.locator('#event-unity-new-year-2027-01-24').is_disabled()
  assert not errors,errors;ctx.close()
 def manual_choice_wins_over_delayed_deep_link(browser):
  h=RegistrationHarness();h.state['feed_pending']=True;ctx,page,errors=h.new_page(browser,url=ORIGIN+'?event_id=jan-one')
- assert page.locator('#event-unity-special-2026-12-19').count()==1,'local special event is blocked by the remote feed'
- assert page.locator('#event-unity-special-2026-12-19').is_disabled()
+ party=page.locator('#event-unity-new-year-2027-01-24')
+ assert party.count()==1 and not party.is_disabled(),'New Year event must remain available while the feed loads'
  page.locator('#manual-toggle').check();page.locator('#eventName').fill('Synthetic manual choice');page.locator('#date').fill('2026-12-10')
  h.release_feeds();page.wait_for_timeout(100)
  assert page.locator('#manual-toggle').is_checked(),'late URL selection replaced an explicit manual choice'
  assert not page.locator('#event-jan-one').is_checked()
- assert page.locator('#event-unity-special-2026-12-19').is_disabled()
+ assert not page.locator('#event-unity-new-year-2027-01-24').is_disabled()
  assert not errors,errors;ctx.close()
 def failed_claim_creation_has_consistent_contact_copy(browser):
  h=RegistrationHarness();h.state['claim']=True;ctx,page,errors=h.new_page(browser)
@@ -103,7 +105,7 @@ def failed_claim_creation_has_consistent_contact_copy(browser):
  assert '初参加/参加希望' in page.locator('#line-send-step').inner_text()
  assert len(h.posts)==1 and not errors
  ctx.close()
-tests=[slow_feed_keeps_full_special_visible_but_unselectable,failed_refresh_keeps_full_special_unselectable,failed_feed_preserves_manual_review,leaving_during_claim_wait_does_not_restart,leaving_during_claim_crypto_does_not_restart,leaving_during_post_keeps_unknown_recovery,completed_departure_clears_private_display,full_special_deep_link_never_selects,manual_choice_wins_over_delayed_deep_link,failed_claim_creation_has_consistent_contact_copy]
+tests=[slow_feed_keeps_new_year_event_selectable,failed_refresh_keeps_new_year_event_selectable,failed_feed_preserves_manual_review,leaving_during_claim_wait_does_not_restart,leaving_during_claim_crypto_does_not_restart,leaving_during_post_keeps_unknown_recovery,completed_departure_clears_private_display,new_year_deep_link_selects_the_available_event,manual_choice_wins_over_delayed_deep_link,failed_claim_creation_has_consistent_contact_copy]
 if os.environ.get('LIFECYCLE_CASE'):tests=[t for t in tests if t.__name__==os.environ['LIFECYCLE_CASE']]
 failures=[]
 with sync_playwright() as p:
