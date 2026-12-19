@@ -244,7 +244,7 @@ test('event month choices include the New Year party and remain ordered and uniq
   const december={...event,id:'dec',date:'2026-12-06',startsAt:'2026-12-06T13:00:00+09:00'};
   const january={...event,id:'jan',date:'2027-01-03',startsAt:'2027-01-03T13:00:00+09:00'};
   assert.deepEqual(core.eventMonths([party,january,december,{...december,id:'dec-two'}]),['2026-12','2027-01']);
-  assert.deepEqual(core.eventMonths([party]),[]);
+  assert.deepEqual(core.eventMonths([party]),['2027-01']);
   assert.deepEqual(core.eventMonths([]),[]);
 });
 test('New Year party stays pinned first in every month filter without mutating selection data', () => {
