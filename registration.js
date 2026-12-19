@@ -72,13 +72,13 @@
   const signature = core.eventSignature;
   const registrationDisplay = event => {
     const info = core.registrationInfo(event);
-    if (event?.special) return {area: "別途ご案内", price: "満枠"};
-    if (initialDetailsPending && event) return {area: "確認中", price: "確認中"};
-    return {area: info.area === "未確定" ? "別途ご案内" : info.area, price: info.price};
+    const priceLabel = event?.priceLabel || "LINE割";
+    if (initialDetailsPending && event) return {area: "確認中", price: "確認中", priceLabel};
+    return {area: info.area === "未確定" ? "別途ご案内" : info.area, price: info.price, priceLabel};
   };
   const registrationText = event => {
     const info = registrationDisplay(event);
-    return "エリア：" + info.area + " · " + (info.price === "満席" ? info.price : "LINE割：" + info.price);
+    return "エリア：" + info.area + " · " + (info.price === "満席" ? info.price : info.priceLabel + "：" + info.price);
   };
   function node(tag, text, className) {
     const el = document.createElement(tag);
@@ -101,7 +101,7 @@
     const terms = node("span", undefined, "registration-terms");
     const price = node("span", undefined, "registration-price");
     price.dataset.multiple = String((event?.registrationDetails?.prices?.length || 0) > 1);
-    if (info.price !== "満席") price.append(node("span", "LINE割：", "fee-label"));
+    if (info.price !== "満席") price.append(node("span", info.priceLabel + "：", "fee-label"));
     price.append(priceCopy(info.price));
     terms.append(node("span", "エリア：" + info.area, "registration-area"), price);
     copy.append(terms, node("span", venueNotice, "venue-note"));
@@ -193,7 +193,7 @@
             : null,
       ],
       ["エリア", core.registrationInfo(manual ? null : event).area === "未確定" ? "別途ご案内" : core.registrationInfo(event).area],
-      [core.registrationInfo(manual ? null : event).price === "満席" ? "募集状況" : "LINE割", core.registrationInfo(manual ? null : event).price === "未確定"
+      [core.registrationInfo(manual ? null : event).price === "満席" ? "募集状況" : (event?.priceLabel || "LINE割"), core.registrationInfo(manual ? null : event).price === "未確定"
         ? "未確定（公式LINEでご確認ください）" : core.registrationInfo(event).price],
       ["お名前", d.name],
       ["参加経験", d.experience === "first" ? "初めて" : "参加したことがある"],
@@ -229,7 +229,7 @@
     }
     $("selection-hint").hidden = Boolean(choice) && !manual;
     $("selection-hint").textContent = manual ? "イベント名と参加日を入力して、次へ。" : "イベントを1つ選んで、次へ。";
-    $("show-selected-month").hidden = !choice || !activeMonth || choice.special || choice.date.slice(0, 7) === activeMonth;
+    $("show-selected-month").hidden = !choice || !activeMonth || choice.date.slice(0, 7) === activeMonth;
     updateStickyActions();
   }
   function setMonth(month) {
@@ -267,25 +267,22 @@
   function renderEvents() {
     const visible = core.filterEventsByMonth(events, activeMonth), fragment = document.createDocumentFragment();
     for (const event of visible) {
-      const label = node("label", undefined, event.special ? "event-option event-option-special event-option-full" : "event-option");
+      const label = node("label", undefined, "event-option");
       const radio = node("input");
       radio.type = "radio";
       radio.name = "event-choice";
       radio.value = event.id;
       radio.id = "event-" + event.id;
       radio.checked = event.id === selectedId;
-      radio.disabled = event.special === true;
-      if (event.special) radio.setAttribute("aria-label", "クリスマス＆大忘年会は満枠のため選択できません");
       radio.setAttribute("aria-describedby", "error-event");
+      radio.setAttribute("aria-label", eventDateLabel(event) + " " + event.title + " " + registrationText(event));
       const calendar = node("span", undefined, "event-calendar");
       calendar.setAttribute("aria-hidden", "true");
       calendar.append(node("span", Number(event.date.slice(5,7)) + "月"), node("strong", event.date.slice(8)));
       const content = node("span", undefined, "event-content");
       const titleParts = core.eventTitleParts(event.title);
-      if (!event.special) radio.setAttribute("aria-label", eventDateLabel(event) + " " + event.title + " " + registrationText(event));
-      if (event.special) content.append(node("span", "12/19 Unity SPECIAL EVENT", "special-event-badge"), node("span", "満枠", "special-full-badge"));
-      else if (event.category) content.append(node("span", event.category, "event-category"));
-      content.append(node("span", eventDateLabel(event), "event-date"), node("strong", event.special ? "クリスマス🤶＆大忘年会" : titleParts.title), registrationCopy(event));
+      if (event.category) content.append(node("span", event.category, "event-category"));
+      content.append(node("span", eventDateLabel(event), "event-date"), node("strong", titleParts.title), registrationCopy(event));
       if (!event.special && titleParts.qualifiers.length) {
         const tags = node("span", undefined, "event-qualifiers");
         for (const qualifier of titleParts.qualifiers) {
@@ -294,19 +291,11 @@
         }
         if (tags.childNodes.length) content.insertBefore(tags, content.querySelector("small"));
       }
-      if (event.special) {
-        content.querySelector(".event-date").hidden = true;
-        content.insertBefore(node("span", "欲張りparty🎉", "special-event-subtitle"), content.querySelector("small"));
-        content.querySelector("small").textContent = "12月19日(土) · 19:30〜";
-        content.append(registrationCopy(event));
-      }
-      if (!event.special) {
-        const meta = node("span", undefined, "event-meta");
-        const category = content.querySelector(".event-category");
-        if (category) meta.append(category);
-        meta.append(content.querySelector(".event-date"));
-        content.prepend(meta);
-      }
+      const meta = node("span", undefined, "event-meta");
+      const category = content.querySelector(".event-category");
+      if (category) meta.append(category);
+      meta.append(content.querySelector(".event-date"));
+      content.prepend(meta);
       radio.addEventListener("change", () => {
         initialSelection = false;
         selectedId = event.id;
@@ -316,13 +305,11 @@
         errors({});
         updateSelection();
       });
-      if (event.special) label.setAttribute("aria-disabled", "true");
       label.append(calendar, content, radio);
       fragment.append(label);
     }
     $("event-list").replaceChildren(fragment);
-    const regular = visible.filter(e => !e.special).length;
-    $("filter-status").textContent = "通常" + regular + "件" + (visible.some(e => e.special) ? " · 特別枠は全月に表示" : "");
+    $("filter-status").textContent = "表示中 " + visible.length + "件";
     updateSelection();
   }
   function toggleManual() {
@@ -482,7 +469,7 @@
     $("feed-status").textContent = "イベントを読み込んでいます。";
     $("feed-status").dataset.state = "loading";
     $("event-loading").hidden = events.length > 0;
-    if (events.length && events.every(e => e.special)) $("filter-status").textContent = "特別枠は選択できます。通常イベントを読み込んでいます。";
+    if (events.length) $("filter-status").textContent = "最新のイベント情報を確認しています。";
     $("public-events").setAttribute("aria-busy", "true");
     try {
       const initial = firstFeedLoad;
