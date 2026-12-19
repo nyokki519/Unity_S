@@ -81,20 +81,34 @@
   }
   function eventSignature(event) {
     return JSON.stringify([event.id,event.title,event.startsAt,event.endsAt,event.location,
-      event.registrationDetails?.station || null,event.registrationDetails?.prices || null,event.registrationDetails?.unavailable === true]);
+      event.registrationDetails?.station || null,event.registrationDetails?.prices || null,event.registrationDetails?.unavailable === true,event.priceLabel || null]);
   }
-  const specialEvent = {
-    id: "unity-special-2026-12-19",
-    title: "クリスマス🤶＆大忘年会 欲張りparty🎉",
-    date: "2026-12-19", startsAt: "2026-12-19T19:30:00+09:00", endsAt: null,
-    location: null, category: "特別イベント", url: null,
-    special: true, aliases: [],
+  // One-off event maintained separately from the Tunagate public-event feed.
+  // Keep this as a normal selectable event; capacity is not hard-coded in the UI.
+  const pinnedEvent = {
+    id: "unity-new-year-2027-01-24",
+    title: "新年会🎍",
+    date: "2027-01-24",
+    startsAt: "2027-01-24T19:30:00+09:00",
+    endsAt: "2027-01-24T22:30:00+09:00",
+    location: null,
+    category: "特別イベント",
+    url: null,
+    special: false,
+    priceLabel: "参加費",
+    aliases: [],
+    registrationDetails: {
+      station: null,
+      prices: [{ label: "", amount: 4000 }],
+      checkedAt: "2026-12-19T14:49:34.563Z",
+    },
   };
   function withSpecialEvents(events, now = new Date()) {
-    const today = japanDate(now);
-    const rest = events.filter(e => e.id !== specialEvent.id);
-    return today >= "2026-11-23" && today <= "2026-12-31"
-      ? [{ ...specialEvent, aliases: [] }, ...rest] : rest;
+    const rest = events.filter(e => e.id !== pinnedEvent.id);
+    if (Date.parse(pinnedEvent.startsAt) <= now.getTime()) return rest;
+    return [...rest, { ...pinnedEvent, aliases: [] }].sort(
+      (a, b) => a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id),
+    );
   }
   function normalizeFeed(payload, now = new Date()) {
     const months = japanMonths(now);
