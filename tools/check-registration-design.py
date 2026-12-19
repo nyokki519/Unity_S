@@ -14,7 +14,7 @@ with sync_playwright() as p:
  page.goto(ORIGIN);page.wait_for_timeout(250)
  assert page.locator('#month-filters').count()==1,'month filter controls are missing'
  assert page.locator('#event-list input').count()==6
- assert page.locator('#event-list input').first.get_attribute('value')=='unity-special-2026-12-19'
+ assert page.locator('#event-list input').first.get_attribute('value')=='dec-one'
  page.locator('#event-dec-one').check()
  january=page.locator('#month-filters button[data-month="2027-01"]');january.click()
  assert january.get_attribute('aria-pressed')=='true'
@@ -33,7 +33,7 @@ with sync_playwright() as p:
  page.locator('#edit-event').click();state['events']=[e for e in EVENTS if not e['id'].startswith('jan')]
  page.locator('#refresh-events').click();page.wait_for_timeout(200)
  assert not page.locator('#selected-choice').is_visible(),'removed event still looks selected'
- assert not page.locator('#month-filters button[data-month="2027-01"]').count()
+ assert page.locator('#month-filters button[data-month="2027-01"]').count()==1, 'pinned New Year event should remain in January'
  assert '変更' in page.locator('#feed-status').inner_text()
  state['failure']=True;page.locator('#refresh-events').click();page.wait_for_timeout(200)
  assert page.locator('#event-list input').count()==1
@@ -46,4 +46,4 @@ with sync_playwright() as p:
   page.screenshot(path=str(OUT/f'01-events-{width}.png'),full_page=True)
  assert not errors,errors
  browser.close()
-print('PASS month filters, pinned special, hidden selection retention, removed-event clearing, feed failure and seven widths')
+print('PASS month filters, pinned New Year event, hidden selection retention, removed-event clearing, feed failure and seven widths')
