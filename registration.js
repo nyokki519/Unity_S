@@ -73,7 +73,7 @@
   const registrationDisplay = event => {
     const info = core.registrationInfo(event);
     const priceLabel = event?.priceLabel || "LINE割";
-    if (initialDetailsPending && event) return {area: "確認中", price: "確認中", priceLabel};
+    if (initialDetailsPending && event && event.local !== true) return {area: "確認中", price: "確認中", priceLabel};
     return {area: info.area === "未確定" ? "別途ご案内" : info.area, price: info.price, priceLabel};
   };
   const registrationText = event => {
