@@ -101,7 +101,6 @@
     registrationDetails: {
       station: null,
       prices: [{ label: "", amount: 4000 }],
-      checkedAt: "2026-12-19T14:49:34.563Z",
     },
   };
   function withSpecialEvents(events, now = new Date()) {
