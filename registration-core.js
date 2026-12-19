@@ -56,6 +56,9 @@
       ...events.filter(e => e.pinned !== true && !e.special && (!month || e.date?.startsWith(month + "-"))),
     ];
   }
+  function countEventsByMonth(events, month) {
+    return filterEventsByMonth(events, month).length;
+  }
   function registrationDetails(value, now) {
     if (!value || value.currency !== "JPY" || value.basis !== "early_bird_base_fee" ||
       typeof value.checkedAt !== "string" || !Number.isFinite(Date.parse(value.checkedAt)) ||
@@ -307,6 +310,7 @@
     eventSignature,
     eventMonths,
     filterEventsByMonth,
+    countEventsByMonth,
     withSpecialEvents,
     lineMessage,
     japanDate,
