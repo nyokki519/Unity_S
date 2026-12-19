@@ -207,6 +207,7 @@ test('January New Year party is selectable, priced, and expires after its start 
   assert.equal(party.startsAt, '2027-01-24T19:30:00+09:00');
   assert.equal(party.special, false);
   assert.equal(core.registrationInfo(party).price, '4,000円');
+  assert.equal(party.registrationDetails.checkedAt, undefined, 'static price must not inherit a stale catalog timestamp');
   assert.deepEqual(core.validateRegistration({...input,event:party}, before), {});
   assert.equal(core.buildPayload({...input,event:party}, config, before).get('entry.1'), '新年会🎍');
   assert.equal(core.buildPayload({...input,event:party}, config, before).get('entry.2'), '2027-01-24');
