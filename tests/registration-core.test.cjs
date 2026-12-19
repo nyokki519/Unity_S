@@ -248,6 +248,25 @@ test('event month choices include the New Year party and remain ordered and uniq
   assert.deepEqual(core.eventMonths([party]),['2027-01']);
   assert.deepEqual(core.eventMonths([]),[]);
 });
+test('event filter counts always match the number of rendered events, including pinned events', () => {
+  const party = core.withSpecialEvents([], new Date('2026-12-20T00:00:00+09:00'))[0];
+  const december = {...event,id:'dec',date:'2026-12-06',startsAt:'2026-12-06T13:00:00+09:00'};
+  const january = {...event,id:'jan',date:'2027-01-03',startsAt:'2027-01-03T13:00:00+09:00'};
+  const events = [december, january, party];
+
+  for (const month of ['', '2026-12', '2027-01', '2027-02']) {
+    assert.equal(
+      core.countEventsByMonth(events, month),
+      core.filterEventsByMonth(events, month).length,
+      `count for ${month || 'all events'} must match the rendered list`,
+    );
+  }
+  assert.equal(core.countEventsByMonth(events, ''), 3);
+  assert.equal(core.countEventsByMonth(events, '2026-12'), 2);
+  assert.equal(core.countEventsByMonth(events, '2027-01'), 2);
+  assert.equal(core.countEventsByMonth(events, '2027-02'), 1);
+});
+
 test('New Year party stays pinned first in every month filter without mutating selection data', () => {
   const party=core.withSpecialEvents([],new Date('2026-12-02T00:00:00Z'))[0];
   const december={...event,id:'dec',date:'2026-12-06',startsAt:'2026-12-06T13:00:00+09:00'};
