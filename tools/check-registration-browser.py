@@ -212,7 +212,7 @@ with sync_playwright() as p:
     newyear_page.locator('#experience-returning').check()
     newyear_page.locator('#review-button').click()
     assert '参加費' in newyear_page.locator('#review-summary').inner_text()
-    assert '4,000円' in newyear_page.locator('#review-summary').inner_text()
+    assert '別途ご案内' in newyear_page.locator('#review-summary').inner_text()
     before=len(posts)
     newyear_page.clock.fast_forward(301000)
     newyear_page.locator('#send-button').click();newyear_page.locator('#result').wait_for()
@@ -226,7 +226,7 @@ with sync_playwright() as p:
     assert newyear_page.locator('#event-list input').count()==1
     assert newyear_page.locator('#event-'+party_id).is_visible()
     assert not newyear_page.locator('#event-'+party_id).is_disabled(), 'feed failure must not mark the pinned New Year event full'
-    assert '4,000円' in newyear_page.locator('#event-list').inner_text()
+    assert '別途ご案内' in newyear_page.locator('#event-list').inner_text()
     newyear_context.close()
     browser.close()
 print('PASS event/manual selection, first-time LINE guide/copy and returning unchanged, review/edit, no-PII tracking, one send, unknown outcome, configuration gate and legacy three-entry compatibility, 4 widths and refresh preservation')
