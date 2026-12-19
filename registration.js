@@ -243,7 +243,7 @@
     if (activeMonth && !months.includes(activeMonth)) activeMonth = "";
     const fragment = document.createDocumentFragment();
     for (const month of ["", ...months]) {
-      const count = events.filter(e => !e.special && e.pinned !== true && (!month || e.date.startsWith(month))).length;
+      const count = core.countEventsByMonth(events, month);
       const title = month ? Number(month.slice(5)) + "月" : "すべて";
       const button = node("button", undefined, "month-filter");
       button.append(node("span", title), node("span", String(count), "month-count"));
