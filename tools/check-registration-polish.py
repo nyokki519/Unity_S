@@ -97,7 +97,8 @@ def full_status_disables_selection_and_replaces_money(browser):
   assert not card.locator('.fee-amount').count() and 'LINE割' not in card.inner_text()
   assert card.locator('input').is_disabled(),'an unavailable event must not be selectable'
   assert not card.locator('input').is_checked()
-  assert page.locator('#to-details').is_disabled(),'an unavailable event must not advance to details'
+  page.locator('#to-details').click()
+  assert page.locator('#details').is_hidden() and page.locator('#error-event').inner_text(),'an unavailable event must not advance to details'
   assert len(h.posts)==0
   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth') and not errors
   page.screenshot(path=str(OUT/f'full-status-{width}.png'),full_page=True);ctx.close()
