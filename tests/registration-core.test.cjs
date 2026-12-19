@@ -227,7 +227,7 @@ test('pinned New Year event appears in January month filters without blocking ot
   const choices = [sameDay, party];
   assert.deepEqual(core.eventMonths(choices), ['2027-01']);
   assert.deepEqual(core.filterEventsByMonth(choices,'2027-01').map(e=>e.id), [party.id,'jan24-darts']);
-  assert.equal(core.filterEventsByMonth(choices,'2027-02').length, 0);
+  assert.deepEqual(core.filterEventsByMonth(choices,'2027-02').map(e=>e.id), [party.id]);
 });
 
 test('January choices are accepted in a three-month feed with legacy two-month compatibility', () => {
@@ -247,13 +247,13 @@ test('event month choices include the New Year party and remain ordered and uniq
   assert.deepEqual(core.eventMonths([party]),['2027-01']);
   assert.deepEqual(core.eventMonths([]),[]);
 });
-test('month filtering shows the New Year party only in January without mutating selection data', () => {
+test('New Year party stays pinned first in every month filter without mutating selection data', () => {
   const party=core.withSpecialEvents([],new Date('2026-12-02T00:00:00Z'))[0];
   const december={...event,id:'dec',date:'2026-12-06',startsAt:'2026-12-06T13:00:00+09:00'};
   const january={...event,id:'jan',date:'2027-01-03',startsAt:'2027-01-03T13:00:00+09:00'};
   const events=[december,january,party];
   assert.deepEqual(core.filterEventsByMonth(events,'2027-01').map(e=>e.id),[party.id,'jan']);
-  assert.deepEqual(core.filterEventsByMonth(events,'2027-02'),[]);
+  assert.deepEqual(core.filterEventsByMonth(events,'2027-02').map(e=>e.id),[party.id]);
   assert.deepEqual(core.filterEventsByMonth(events,'').map(e=>e.id),[party.id,'dec','jan']);
   assert.equal(core.filterEventsByMonth(events,'2027-01')[0],party);
   assert.equal(events.length,3);
